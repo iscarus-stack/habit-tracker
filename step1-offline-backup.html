@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Habit Tracker</title>
+
+  <!-- ============================================================
+       WELCOME TO YOUR FIRST APP!  This whole app is ONE file.
+
+       It is built from three parts, stacked in the order you'll
+       naturally learn them:
+
+         1. HTML  (below)       -> the STRUCTURE: what's on screen
+         2. CSS   (in <style>)  -> the LOOKS: colors, sizes, spacing
+         3. JS    (in <script>) -> the BEHAVIOR: what happens when
+                                   you click, and how it remembers
+
+       Your PIN and habits are saved by the browser itself, in a
+       built-in storage space called localStorage. Nothing leaves
+       this computer, and no internet is needed.
+       ============================================================ -->
+
+  <style>
+    /* ------------------- THE LOOKS ------------------- */
+
+    /* A tiny "reset" so every browser starts from the same blank page */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #eef1f6;          /* soft gray-blue page */
+      color: #1c2333;               /* dark ink for text */
+      min-height: 100vh;
+    }
+
+    /* Both screens share this: a phone-sized column in the middle.
+       (Deliberately phone-sized — that's where this app is headed!) */
+    .screen {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 32px 20px;
+    }
+
+    /* The classic "show / hide" switch used all over the app */
+    .hidden { display: none; }
+
+    /* ---------- The lock screen ---------- */
+    #lockCard {
+      background: white;
+      border-radius: 16px;
+      padding: 40px 28px;
+      margin-top: 15vh;             /* pushes the card down the page */
+      text-align: center;
+      box-shadow: 0 6px 24px rgba(28, 35, 51, 0.08);
+    }
+
+    #lockCard h1 { margin-bottom: 8px; }
+    #lockCard p   { color: #5b6377; }
+
+    #lockCard input {
+      width: 100%;
+      margin-top: 18px;
+      padding: 14px;
+      font-size: 22px;
+      text-align: center;
+      letter-spacing: 8px;          /* spreads the digits out */
+      border: 2px solid #d7dce8;
+      border-radius: 12px;
+      outline: none;
+    }
+
+    #lockCard input:focus { border-color: #4f6df5; }
+
+    #lockMessage { min-height: 22px; margin-top: 12px; color: #c0392b; }
+
+    .big-button {
+      width: 100%;
+      margin-top: 8px;
+      padding: 14px;
+      font-size: 17px;
+      color: white;
+      background: #4f6df5;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .big-button:hover { background: #3d5af1; }
+
+    .link-button {
+      margin-top: 16px;
+      background: none;
+      border: none;
+      color: #808aa3;
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    /* A short left-right wiggle when the PIN is wrong */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25%      { transform: translateX(-8px); }
+      75%      { transform: translateX(8px); }
+    }
+    .shake { animation: shake 0.25s ease 2; }
+
+    /* ---------- The habit list screen ---------- */
+    header { margin-bottom: 24px; }
+
+    .header-row {
+      display: flex;                /* lays out children left-to-right */
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 { font-size: 26px; }
+    #todayLabel { color: #5b6377; margin-top: 4px; }
+    #lockNowButton { margin-top: 0; }
+
+    #addHabitForm { display: flex; gap: 8px; margin-bottom: 20px; }
+
+    #addHabitForm input {
+      flex: 1;                      /* grows to fill the leftover space */
+      padding: 12px 14px;
+      font-size: 15px;
+      border: 2px solid #d7dce8;
+      border-radius: 10px;
+      outline: none;
+    }
+    #addHabitForm input:focus { border-color: #4f6df5; }
+
+    #addHabitForm button {
+      padding: 12px 18px;
+      font-size: 15px;
+      color: white;
+      background: #4f6df5;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    #emptyMessage { text-align: center; color: #808aa3; padding: 40px 0; }
+
+    #habitList { list-style: none; } /* no bullet dots */
+
+    .habit-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+    }
+
+    /* A green stripe on habits you already did today */
+    .habit-row.done { border-left: 6px solid #2fbf71; }
+
+    .habit-name { font-size: 16px; font-weight: 600; }
+
+    .streak {
+      flex: 1;                      /* eats spare space, pushing buttons right */
+      text-align: right;
+      font-size: 13px;
+      color: #5b6377;
+    }
+
+    .done-button {
+      padding: 8px 12px;
+      font-size: 13px;
+      white-space: nowrap;
+      color: #2fbf71;
+      background: white;
+      border: 2px solid #2fbf71;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .habit-row.done .done-button {
+      background: #2fbf71;
+      color: white;
+    }
+
+    .delete-button {
+      padding: 8px 10px;
+      font-size: 13px;
+      border: none;
+      background: none;
+      color: #b0b8cc;
+      cursor: pointer;
+    }
+    .delete-button:hover { color: #e05252; }
+  </style>
+</head>
+
+<body>
+
+  <!-- ========== PART 1: THE HTML — what's on the screen ========== -->
+
+  <!-- SCREEN A: the lock screen (shown first) -->
+  <div id="lockScreen" class="screen">
+    <div id="lockCard">
+      <h1>🔒 Habit Tracker</h1>
+      <p id="lockTitle">Enter your PIN</p>
+
+      <input id="pinInput" inputmode="numeric" maxlength="4"
+             placeholder="4 digits" autocomplete="off">
+
+      <!-- Only visible the very first time, while creating a PIN -->
+      <input id="pinConfirmInput" class="hidden" inputmode="numeric"
+             maxlength="4" placeholder="Type it once more" autocomplete="off">
+
+      <p id="lockMessage"></p>
+
+      <button id="lockButton" class="big-button">Unlock</button>
+
+      <button id="forgotPinButton" class="link-button">Forgot your PIN?</button>
+    </div>
+  </div>
+
+  <!-- SCREEN B: the habit list (hidden until the PIN is correct) -->
+  <div id="appScreen" class="screen hidden">
+    <header>
+      <div class="header-row">
+        <h1>🔥 My Habits</h1>
+        <button id="lockNowButton" class="link-button">🔒 Lock</button>
+      </div>
+      <p id="todayLabel"></p>
+    </header>
+
+    <!-- A "form" is an input plus a button that submits it.
+         Pressing Enter in the box also submits. -->
+    <form id="addHabitForm">
+      <input id="newHabitInput" placeholder="e.g. Read 10 pages" maxlength="40">
+      <button type="submit">Add</button>
+    </form>
+
+    <p id="emptyMessage" class="hidden">
+      No habits yet — add your first one above!
+    </p>
+
+    <!-- This list starts empty. JavaScript fills it in. -->
+    <ul id="habitList"></ul>
+  </div>
+
+  <!-- ========== PART 3: THE JAVASCRIPT — how it behaves ========== -->
+  <script>
+    // ------------------------------------------------------------
+    // A: A tiny database inside the browser
+    // ------------------------------------------------------------
+    // localStorage is a small storage space every browser gives a
+    // page. Whatever you put there survives closing the browser.
+    //
+    // We keep EVERYTHING in one object called appData, shaped like:
+    //
+    //   { pin: "4932",
+    //     habits: [
+    //       { name: "Read 10 pages", days: { "2026-12-18": true, ... } },
+    //       ...
+    //     ] }
+    //
+    // After every change we call saveData(), which writes the whole
+    // object into localStorage again. One place for everything.
+
+    const STORAGE_KEY = "habitTrackerData";   // our shelf in that storage space
+
+    let appData = loadData();
+
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === null) {
+        return { pin: null, habits: [] };     // brand-new visitor
+      }
+      return JSON.parse(saved);               // stored text -> back into an object
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    // ------------------------------------------------------------
+    // B: Handy shortcuts to the HTML elements
+    // ------------------------------------------------------------
+    // document.getElementById(...) is how JavaScript finds an element
+    // on the page. We grab each one once and keep it in a variable.
+    const lockScreen    = document.getElementById("lockScreen");
+    const lockCard      = document.getElementById("lockCard");
+    const lockTitle     = document.getElementById("lockTitle");
+    const pinInput      = document.getElementById("pinInput");
+    const pinConfirm    = document.getElementById("pinConfirmInput");
+    const lockMessage   = document.getElementById("lockMessage");
+    const lockButton    = document.getElementById("lockButton");
+    const forgotButton  = document.getElementById("forgotPinButton");
+    const appScreen     = document.getElementById("appScreen");
+    const lockNowButton = document.getElementById("lockNowButton");
+    const todayLabel    = document.getElementById("todayLabel");
+    const addForm       = document.getElementById("addHabitForm");
+    const newHabitInput = document.getElementById("newHabitInput");
+    const emptyMsg      = document.getElementById("emptyMessage");
+    const habitList     = document.getElementById("habitList");
+
+    // ------------------------------------------------------------
+    // C: The lock screen
+    // ------------------------------------------------------------
+
+    // "create" = very first visit (no PIN exists yet)
+    // "enter"  = every visit after that
+    function setLockMode(mode) {
+      if (mode === "create") {
+        lockTitle.textContent  = "Welcome! Choose a 4-digit PIN";
+        pinConfirm.classList.remove("hidden");
+        lockButton.textContent = "Save my PIN";
+      } else {
+        lockTitle.textContent  = "Enter your PIN";
+        pinConfirm.classList.add("hidden");
+        lockButton.textContent = "Unlock";
+      }
+      pinInput.value = "";
+      pinConfirm.value = "";
+      lockMessage.textContent = "";
+    }
+
+    // Decide which mode we start in, then put the cursor in the box.
+    setLockMode(appData.pin === null ? "create" : "enter");
+    pinInput.focus();
+
+    // Keep the PIN boxes to digits only, so letters can't sneak in.
+    function digitsOnly(box) {
+      box.addEventListener("input", () => {
+        box.value = box.value.replace(/[^0-9]/g, "").slice(0, 4);
+      });
+    }
+    digitsOnly(pinInput);
+    digitsOnly(pinConfirm);
+
+    // When the big button is clicked...
+    lockButton.addEventListener("click", () => {
+      const pin = pinInput.value;
+
+      // --- First visit: create a PIN ---
+      if (appData.pin === null) {
+        if (pin.length !== 4) {
+          lockMessage.textContent = "A PIN is exactly 4 digits.";
+          return;                             // stop here, don't save
+        }
+        if (pin !== pinConfirm.value) {
+          lockMessage.textContent = "Those two PINs don't match. Try again.";
+          return;
+        }
+        appData.pin = pin;                    // remember it forever
+        saveData();
+        unlockApp();
+        return;
+      }
+
+      // --- Every other visit: check the PIN ---
+      if (pin === appData.pin) {
+        unlockApp();
+      } else {
+        lockMessage.textContent = "Wrong PIN — try again.";
+        pinInput.value = "";
+        pinInput.focus();
+        // Restart the shake animation so it *feels* wrong.
+        lockCard.classList.remove("shake");
+        void lockCard.offsetWidth;            // trick that restarts a CSS animation
+        lockCard.classList.add("shake");
+      }
+    });
+
+    // Pressing Enter in a PIN box should behave like clicking Unlock.
+    pinInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") lockButton.click();
+    });
+    pinConfirm.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") lockButton.click();
+    });
+
+    // "Forgot your PIN?" starts the app over from scratch.
+    forgotButton.addEventListener("click", () => {
+      const sure = window.confirm(
+        "This will erase your PIN and every habit, and start the app fresh.\n\n" +
+        "Are you sure?"
+      );
+      if (sure) {
+        localStorage.removeItem(STORAGE_KEY);
+        location.reload();                    // reload as a brand-new visitor
+      }
+    });
+
+    // The 🔒 Lock button on the habit screen.
+    lockNowButton.addEventListener("click", () => {
+      appScreen.classList.add("hidden");
+      setLockMode("enter");
+      lockScreen.classList.remove("hidden");
+      pinInput.focus();
+    });
+
+    function unlockApp() {
+      lockScreen.classList.add("hidden");
+      appScreen.classList.remove("hidden");
+      todayLabel.textContent = niceToday();
+      newHabitInput.focus();
+      renderHabits();
+    }
+
+    // ------------------------------------------------------------
+    // D: Habits
+    // ------------------------------------------------------------
+
+    // Turn a Date into a short text label like "2026-12-18".
+    // We use these labels as the "tick marks" on a habit's calendar.
+    function dayKey(date) {
+      const year  = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0"); // months count from 0!
+      const day   = String(date.getDate()).padStart(2, "0");      // padStart = "7" -> "07"
+      return year + "-" + month + "-" + day;
+    }
+
+    function todayKey() {
+      return dayKey(new Date());
+    }
+
+    // A friendly version of today's date, like "Friday, December 18".
+    function niceToday() {
+      return new Date().toLocaleDateString(undefined, {
+        weekday: "long", month: "long", day: "numeric"
+      });
+    }
+
+    // Add a new habit when the form is submitted.
+    addForm.addEventListener("submit", (event) => {
+      event.preventDefault();                 // stop the browser reloading the page
+      const name = newHabitInput.value.trim(); // trim cuts accidental spaces
+      if (name === "") return;                // ignore a blank box
+
+      appData.habits.push({ name: name, days: {} });  // days starts empty
+      saveData();
+      newHabitInput.value = "";               // clear the box for the next one
+      renderHabits();
+    });
+
+    // How many days IN A ROW has this habit been done, counting
+    // backwards from today? That number is called a "streak".
+    function getStreak(habit) {
+      let streak = 0;
+      const day = new Date();
+
+      // If today isn't ticked yet, that's okay — start from yesterday.
+      if (habit.days[dayKey(day)] !== true) {
+        day.setDate(day.getDate() - 1);
+      }
+
+      // Walk backwards one day at a time while we keep finding ticks.
+      while (habit.days[dayKey(day)] === true) {
+        streak = streak + 1;
+        day.setDate(day.getDate() - 1);
+      }
+      return streak;
+    }
+
+    // Rebuild the visible list of habits from appData.
+    // We call this after EVERY change, so the screen always matches
+    // the data. That one rule keeps the app from getting confusing.
+    function renderHabits() {
+      habitList.innerHTML = "";               // wipe the old list
+      emptyMsg.classList.toggle("hidden", appData.habits.length > 0);
+
+      for (const habit of appData.habits) {
+        const doneToday = habit.days[todayKey()] === true;
+
+        // --- one white card for one habit ---
+        // <li>, <span>, <button> are the building blocks a page is
+        // made of. We create them here and then attach them to the page.
+        const row = document.createElement("li");
+        row.className = "habit-row" + (doneToday ? " done" : "");
+
+        const nameBox = document.createElement("span");
+        nameBox.className = "habit-name";
+        nameBox.textContent = habit.name;
+
+        const streakBox = document.createElement("span");
+        streakBox.className = "streak";
+        const streak = getStreak(habit);
+        streakBox.textContent = streak > 0
+          ? "🔥 " + streak + "-day streak"    // if streak > 0, use this text
+          : "no streak yet";                  // ...otherwise this one
+
+        // --- the "Mark done" button ---
+        const doneButton = document.createElement("button");
+        doneButton.className = "done-button";
+        doneButton.textContent = doneToday ? "✓ Done today" : "Mark done";
+        doneButton.addEventListener("click", () => {
+          if (habit.days[todayKey()] === true) {
+            delete habit.days[todayKey()];    // untick today
+          } else {
+            habit.days[todayKey()] = true;    // tick today
+          }
+          saveData();
+          renderHabits();
+        });
+
+        // --- the little ✕ delete button ---
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-button";
+        deleteButton.textContent = "✕";
+        deleteButton.title = "Delete this habit";
+        deleteButton.addEventListener("click", () => {
+          const sure = window.confirm('Delete "' + habit.name + '" and its history?');
+          if (!sure) return;
+          // keep every habit except this one
+          appData.habits = appData.habits.filter((h) => h !== habit);
+          saveData();
+          renderHabits();
+        });
+
+        row.append(nameBox, streakBox, doneButton, deleteButton);
+        habitList.append(row);
+      }
+    }
+  </script>
+</body>
+</html>

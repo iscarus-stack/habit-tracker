@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Habit Tracker</title>
+
+  <!-- The Supabase library: a free, ready-made "talk to the cloud"
+       toolkit. Loading it does nothing by itself; our code decides
+       whether to use it. (In offline/local mode it is simply ignored.) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- ============================================================
+       MY HABIT TRACKER — STEP 2: THE APP THAT REMEMBERS YOU
+       ANYWHERE, ON ANY DEVICE.
+
+       The big idea this time around: THE ENGINE.
+
+       An "engine" is the part of the app that knows WHERE your
+       data lives. Everything else — the habit list, the streaks,
+       the buttons — talks to the engine without caring which one
+       is plugged in:
+
+         LOCAL engine  -> saves in this browser's localStorage.
+                          Works offline. Remembers THIS device.
+                          Protected by the 4-digit PIN.
+                          (This is exactly the Step 1 app.)
+
+         CLOUD engine  -> saves in your Supabase database.
+                          Works on any device with internet.
+                          Same habits on your PC and your phone.
+                          Protected by a real email + password login.
+
+       You choose the engine by filling in the two CLOUD values
+       in the ★ section near the top of the <script> below.
+       Leave them empty and you get the local engine.
+
+       Parts of this file:
+         1. HTML  (below)       -> the STRUCTURE: what's on screen
+         2. CSS   (in <style>)  -> the LOOKS: colors, sizes, spacing
+         3. JS    (in <script>)-> the BEHAVIOR + the two engines
+       ============================================================ -->
+
+  <style>
+    /* ------------------- THE LOOKS ------------------- */
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #eef1f6;
+      color: #1c2333;
+      min-height: 100vh;
+    }
+
+    /* Both "gate" screens (loading, sign-in, PIN) and the app
+       share this phone-sized column in the middle. */
+    .screen {
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 32px 20px;
+    }
+
+    .hidden { display: none; }
+
+    /* ---------- Shared card style for all the gates ---------- */
+    .gate-card {
+      background: white;
+      border-radius: 16px;
+      padding: 40px 28px;
+      margin-top: 15vh;              /* pushes the card down the page */
+      text-align: center;
+      box-shadow: 0 6px 24px rgba(28, 35, 51, 0.08);
+    }
+
+    .gate-card h1 { margin-bottom: 8px; }
+    .gate-card p   { color: #5b6377; }
+
+    .gate-card input {
+      width: 100%;
+      margin-top: 18px;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 2px solid #d7dce8;
+      border-radius: 10px;
+      outline: none;
+    }
+
+    .gate-card input:focus { border-color: #4f6df5; }
+
+    /* The two PIN boxes get a bigger, spread-out "phone unlock" look */
+    .pin-style {
+      font-size: 22px !important;
+      text-align: center !important;
+      letter-spacing: 8px;
+      padding: 14px !important;
+    }
+
+    #lockMessage, #authMessage { min-height: 22px; margin-top: 12px; color: #c0392b; }
+
+    .big-button {
+      width: 100%;
+      margin-top: 8px;
+      padding: 14px;
+      font-size: 17px;
+      color: white;
+      background: #4f6df5;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .big-button:hover { background: #3d5af1; }
+
+    .secondary-button {
+      width: 100%;
+      margin-top: 10px;
+      padding: 13px;
+      font-size: 15px;
+      color: #4f6df5;
+      background: white;
+      border: 2px solid #4f6df5;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .secondary-button:hover { background: #f0f3ff; }
+
+    .link-button {
+      margin-top: 16px;
+      background: none;
+      border: none;
+      color: #808aa3;
+      text-decoration: underline;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    /* A short left-right wiggle when the PIN is wrong */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25%      { transform: translateX(-8px); }
+      75%      { transform: translateX(8px); }
+    }
+    .shake { animation: shake 0.25s ease 2; }
+
+    /* ---------- The habit list screen ---------- */
+    header { margin-bottom: 24px; }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 { font-size: 26px; }
+    #todayLabel { color: #5b6377; margin-top: 4px; }
+    #userLine   { color: #a0a8bd; font-size: 12px; margin-top: 2px; }
+    #lockNowButton { margin-top: 0; }
+
+    #addHabitForm { display: flex; gap: 8px; margin-bottom: 20px; }
+
+    #addHabitForm input {
+      flex: 1;                        /* grows to fill the leftover space */
+      padding: 12px 14px;
+      font-size: 15px;
+      border: 2px solid #d7dce8;
+      border-radius: 10px;
+      outline: none;
+    }
+    #addHabitForm input:focus { border-color: #4f6df5; }
+
+    #addHabitForm button {
+      padding: 12px 18px;
+      font-size: 15px;
+      color: white;
+      background: #4f6df5;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    /* A little warning strip that appears if a cloud save fails */
+    .statusbar {
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #8a5a00;
+      background: #fff4dc;
+      border-radius: 10px;
+    }
+
+    #emptyMessage { text-align: center; color: #808aa3; padding: 40px 0; }
+
+    #habitList { list-style: none; }  /* no bullet dots */
+
+    .habit-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+    }
+
+    .habit-row.done { border-left: 6px solid #2fbf71; }
+
+    .habit-name { font-size: 16px; font-weight: 600; }
+
+    .streak {
+      flex: 1;                        /* eats spare space, pushing buttons right */
+      text-align: right;
+      font-size: 13px;
+      color: #5b6377;
+    }
+
+    .done-button {
+      padding: 8px 12px;
+      font-size: 13px;
+      white-space: nowrap;
+      color: #2fbf71;
+      background: white;
+      border: 2px solid #2fbf71;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .habit-row.done .done-button {
+      background: #2fbf71;
+      color: white;
+    }
+
+    .delete-button {
+      padding: 8px 10px;
+      font-size: 13px;
+      border: none;
+      background: none;
+      color: #b0b8cc;
+      cursor: pointer;
+    }
+    .delete-button:hover { color: #e05252; }
+  </style>
+</head>
+
+<body>
+
+  <!-- ========== PART 1: THE HTML — what's on the screen ==========
+       Four screens, but you only ever SEE one at a time. A tiny
+       "showScreen" helper in the JS decides which one. -->
+
+  <!-- SCREEN 0: a brief "hold on" card, visible the instant the
+       page opens, while the app decides what to show. -->
+  <div id="loadingScreen" class="screen">
+    <div class="gate-card">
+      <h1>🔥 Habit Tracker</h1>
+      <p id="loadingText">Loading…</p>
+    </div>
+  </div>
+
+  <!-- SCREEN A (cloud mode): the real sign-in gate.
+       Your email + password IS the lock here — this is the
+       grown-up version of the PIN screen. -->
+  <div id="authScreen" class="screen hidden">
+    <div class="gate-card">
+      <h1>🔥 Habit Tracker</h1>
+      <p>Sign in — your habits follow you to any device.</p>
+
+      <input id="authEmail" type="email" placeholder="you@example.com"
+             autocomplete="username">
+
+      <input id="authPassword" type="password" placeholder="your password"
+             autocomplete="current-password">
+
+      <p id="authMessage"></p>
+
+      <button id="signInButton" class="big-button">Sign in</button>
+      <button id="signUpButton" class="secondary-button">Create a new account</button>
+    </div>
+  </div>
+
+  <!-- SCREEN B (local mode): the PIN gate, exactly as in Step 1. -->
+  <div id="lockScreen" class="screen hidden">
+    <div id="lockCard" class="gate-card">
+      <h1>🔒 Habit Tracker</h1>
+      <p id="lockTitle">Enter your PIN</p>
+
+      <input id="pinInput" class="pin-style" inputmode="numeric" maxlength="4"
+             placeholder="4 digits" autocomplete="off">
+
+      <!-- Only visible the very first time, while creating a PIN -->
+      <input id="pinConfirmInput" class="pin-style hidden" inputmode="numeric"
+             maxlength="4" placeholder="Type it once more" autocomplete="off">
+
+      <p id="lockMessage"></p>
+
+      <button id="lockButton" class="big-button">Unlock</button>
+
+      <button id="forgotPinButton" class="link-button">Forgot your PIN?</button>
+    </div>
+  </div>
+
+  <!-- SCREEN C: the habit list, after passing any gate. -->
+  <div id="appScreen" class="screen hidden">
+    <header>
+      <div class="header-row">
+        <h1>🔥 My Habits</h1>
+        <button id="lockNowButton" class="link-button">🔒 Lock</button>
+        <button id="logoutButton" class="link-button hidden">Log out</button>
+      </div>
+      <p id="todayLabel"></p>
+      <p id="userLine"></p>
+    </header>
+
+    <form id="addHabitForm">
+      <input id="newHabitInput" placeholder="e.g. Read 10 pages" maxlength="40">
+      <button type="submit">Add</button>
+    </form>
+
+    <!-- Appears only when a save to the cloud fails -->
+    <div id="statusBar" class="statusbar hidden"></div>
+
+    <p id="emptyMessage" class="hidden">
+      No habits yet — add your first one above!
+    </p>
+
+    <ul id="habitList"></ul>
+  </div>
+
+  <!-- ========== PART 3: THE JAVASCRIPT — behavior + engines ========== -->
+  <script>
+    // =============================================================
+    //  ★ YOUR CLOUD SETTINGS — the only lines you will ever edit ★
+    //
+    //  Create your free Supabase project (the walkthrough is in
+    //  SETUP.md, next to this file). Then copy your two values and
+    //  paste them BETWEEN THE QUOTE MARKS below:
+    //
+    //    url -> your Project URL, like "https://abcd1234.supabase.co"
+    //           (found under the project's "Connect" button, or in
+    //            Settings > API Keys)
+    //    key -> your publishable key (may start with "sb_publishable_"
+    //           or, on older projects, "eyJ..."). It is DESIGNED to
+    //           live inside a web page: it only ever reaches what the
+    //           database's own locks (Row Level Security) allow.
+    //
+    //  Leave both empty and the app happily stays in offline mode.
+    // =============================================================
+    const CLOUD = {
+      url: "https://zlldlylbwnrzfbvunzho.supabase.co",
+      key: "sb_publishable_YcT1Gv7vWedh8EjUSTuOTg_ROsPpayZ",
+    };
+
+    const cloudOn = CLOUD.url.trim() !== "" && CLOUD.key.trim() !== "";
+
+    // =============================================================
+    // A. Handy shortcuts to the HTML elements
+    // =============================================================
+    const loadingScreen = document.getElementById("loadingScreen");
+    const loadingText   = document.getElementById("loadingText");
+    const authScreen    = document.getElementById("authScreen");
+    const authEmail     = document.getElementById("authEmail");
+    const authPassword  = document.getElementById("authPassword");
+    const authMessage   = document.getElementById("authMessage");
+    const signInButton  = document.getElementById("signInButton");
+    const signUpButton  = document.getElementById("signUpButton");
+    const lockScreen    = document.getElementById("lockScreen");
+    const lockCard      = document.getElementById("lockCard");
+    const lockTitle     = document.getElementById("lockTitle");
+    const pinInput      = document.getElementById("pinInput");
+    const pinConfirm    = document.getElementById("pinConfirmInput");
+    const lockMessage   = document.getElementById("lockMessage");
+    const lockButton    = document.getElementById("lockButton");
+    const forgotButton  = document.getElementById("forgotPinButton");
+    const appScreen     = document.getElementById("appScreen");
+    const lockNowButton = document.getElementById("lockNowButton");
+    const logoutButton  = document.getElementById("logoutButton");
+    const todayLabel    = document.getElementById("todayLabel");
+    const userLine      = document.getElementById("userLine");
+    const addForm       = document.getElementById("addHabitForm");
+    const newHabitInput = document.getElementById("newHabitInput");
+    const emptyMsg      = document.getElementById("emptyMessage");
+    const statusBar     = document.getElementById("statusBar");
+    const habitList     = document.getElementById("habitList");
+
+    // The four screens. Exactly one is visible at any moment.
+    const screens = [loadingScreen, authScreen, lockScreen, appScreen];
+
+    function showScreen(one) {
+      for (const s of screens) s.classList.add("hidden");
+      one.classList.remove("hidden");
+    }
+
+    // The warning strip under the Add box.
+    function showStatus(text) { statusBar.textContent = text; statusBar.classList.remove("hidden"); }
+    function hideStatus()     { statusBar.classList.add("hidden"); }
+
+    // =============================================================
+    // B. The habit UI's working list — the single source of truth
+    //    for what you SEE. Every change is made here first, then
+    //    handed to the engine to be remembered. (Same golden rule
+    //    as Step 1: the screen always re-renders from this list.)
+    // =============================================================
+    let habits = [];
+
+    // =============================================================
+    // C. Date helpers (unchanged from Step 1)
+    // =============================================================
+    function dayKey(date) {
+      const year  = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0"); // months count from 0!
+      const day   = String(date.getDate()).padStart(2, "0");      // padStart = "7" -> "07"
+      return year + "-" + month + "-" + day;
+    }
+
+    function todayKey() {
+      return dayKey(new Date());
+    }
+
+    function niceToday() {
+      return new Date().toLocaleDateString(undefined, {
+        weekday: "long", month: "long", day: "numeric"
+      });
+    }
+
+    // How many days IN A ROW has this habit been done, counting
+    // backwards from today? (unchanged from Step 1)
+    function getStreak(habit) {
+      let streak = 0;
+      const day = new Date();
+      if (habit.days[dayKey(day)] !== true) {
+        day.setDate(day.getDate() - 1);       // today not ticked? start from yesterday
+      }
+      while (habit.days[dayKey(day)] === true) {
+        streak = streak + 1;
+        day.setDate(day.getDate() - 1);
+      }
+      return streak;
+    }
+
+    // =============================================================
+    // D. THE LOCAL ENGINE — Step 1, word for word.
+    //    Storage: the browser's localStorage. Gate: the 4-digit PIN.
+    // =============================================================
+    const STORAGE_KEY = "habitTrackerData";   // same shelf as Step 1,
+                                               // so old data carries over
+
+    let appData = loadData();
+
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === null) {
+        return { pin: null, habits: [] };     // brand-new visitor
+      }
+      return JSON.parse(saved);              // stored text -> back into an object
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    }
+
+    const localEngine = {
+      // "loadHabits" hands over our saved list.
+      loadHabits() {
+        return appData.habits;
+      },
+
+      // Create a habit, remember it, and return it so the UI can
+      // put it in its own working list too.
+      addHabit(name) {
+        const habit = { name: name, days: {} };
+        appData.habits.push(habit);
+        saveData();
+        return habit;
+      },
+
+      // The UI already flipped habit.days before calling us;
+      // the local engine just needs to write the notebook again.
+      setDays() {
+        saveData();
+      },
+
+      removeHabit(habit) {
+        // keep every habit except this one
+        appData.habits = appData.habits.filter((h) => h !== habit);
+        saveData();
+      }
+    };
+
+    // ---- The PIN gate (unchanged from Step 1) ----
+
+    function setLockMode(mode) {
+      if (mode === "create") {
+        lockTitle.textContent  = "Welcome! Choose a 4-digit PIN";
+        pinConfirm.classList.remove("hidden");
+        lockButton.textContent = "Save my PIN";
+      } else {
+        lockTitle.textContent  = "Enter your PIN";
+        pinConfirm.classList.add("hidden");
+        lockButton.textContent = "Unlock";
+      }
+      pinInput.value = "";
+      pinConfirm.value = "";
+      lockMessage.textContent = "";
+    }
+
+    function digitsOnly(box) {
+      box.addEventListener("input", () => {
+        box.value = box.value.replace(/[^0-9]/g, "").slice(0, 4);
+      });
+    }
+    digitsOnly(pinInput);
+    digitsOnly(pinConfirm);
+
+    lockButton.addEventListener("click", async () => {
+      const pin = pinInput.value;
+
+      // --- First visit: create a PIN ---
+      if (appData.pin === null) {
+        if (pin.length !== 4) {
+          lockMessage.textContent = "A PIN is exactly 4 digits.";
+          return;
+        }
+        if (pin !== pinConfirm.value) {
+          lockMessage.textContent = "Those two PINs don't match. Try again.";
+          return;
+        }
+        appData.pin = pin;
+        saveData();
+        await enterApp();
+        return;
+      }
+
+      // --- Every other visit: check the PIN ---
+      if (pin === appData.pin) {
+        await enterApp();
+      } else {
+        lockMessage.textContent = "Wrong PIN — try again.";
+        pinInput.value = "";
+        pinInput.focus();
+        lockCard.classList.remove("shake");
+        void lockCard.offsetWidth;            // trick that restarts a CSS animation
+        lockCard.classList.add("shake");
+      }
+    });
+
+    pinInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") lockButton.click();
+    });
+    pinConfirm.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") lockButton.click();
+    });
+
+    forgotButton.addEventListener("click", () => {
+      const sure = window.confirm(
+        "This will erase your PIN and every habit saved on THIS device, and start the app fresh.\n\n" +
+        "Are you sure?"
+      );
+      if (sure) {
+        localStorage.removeItem(STORAGE_KEY);
+        location.reload();                    // reload as a brand-new visitor
+      }
+    });
+
+    lockNowButton.addEventListener("click", () => {
+      showScreen(lockScreen);
+      setLockMode("enter");
+      pinInput.focus();
+    });
+
+    // =============================================================
+    // E. THE CLOUD ENGINE — the new kid on the block.
+    //    Storage: your Supabase database. Gate: a real login.
+    //    Every call below travels over the internet, so each one
+    //    can succeed or fail — that's why the UI code wraps these
+    //    in try/catch and shows a friendly warning on failure.
+    // =============================================================
+    let db = null;            // the Supabase client, created at startup
+    let signedInEmail = "";
+
+    const cloudEngine = {
+      async loadHabits() {
+        // "Give me every habit row that belongs to me, oldest
+        //  first." The database checks your login before answering.
+        const { data, error } = await db
+          .from("habits")
+          .select("id, name, days")
+          .order("id");
+        if (error) throw error;
+        return data;
+      },
+
+      async addHabit(name) {
+        // "Insert a new row for me." The database stamps the row
+        // with my user id automatically; it hands the finished row
+        // (with its new id) back so the UI can keep track of it.
+        const { data, error } = await db
+          .from("habits")
+          .insert({ name: name, days: {} })
+          .select("id, name, days")
+          .single();
+        if (error) throw error;
+        return data;
+      },
+
+      async setDays(habit) {
+        // "Save this habit's whole tick-mark calendar."
+        const { error } = await db
+          .from("habits")
+          .update({ days: habit.days })
+          .eq("id", habit.id);                // "the row whose id matches"
+        if (error) throw error;
+      },
+
+      async removeHabit(habit) {
+        const { error } = await db
+          .from("habits")
+          .delete()
+          .eq("id", habit.id);
+        if (error) throw error;
+      }
+    };
+
+    // ---- The plug: the rest of the app never knows which
+    //      engine it is talking to. ----
+    const engine = cloudOn ? cloudEngine : localEngine;
+
+    // =============================================================
+    // F. The sign-in gate (cloud mode)
+    // =============================================================
+    function showAuth(message) {
+      showScreen(authScreen);
+      authMessage.textContent = message || "";
+      authPassword.value = "";
+      authEmail.focus();
+    }
+
+    // Cloud services answer with slightly robotic error messages.
+    // This little translator keeps them human.
+    function friendlyAuthError(error) {
+      const m = (error && error.message) || "";
+      if (m.includes("Invalid login credentials")) return "Wrong email or password.";
+      if (m.includes("Email not confirmed")) return "Your email isn't confirmed yet — open the confirmation link first.";
+      if (m.includes("already registered")) return "That email already has an account — try signing in instead.";
+      if (m.includes("fetch") || m.includes("network")) return "Couldn't reach the cloud — check your internet.";
+      return m || "Something went wrong — please try again.";
+    }
+
+    let authBusy = false;   // ignore double-clicks while a request is in flight
+
+    async function tryAuth(kind) {
+      if (authBusy) return;
+      const email = authEmail.value.trim().toLowerCase();
+      const password = authPassword.value;
+
+      if (!email.includes("@") || email.length < 5) {
+        authMessage.textContent = "Please enter your email address.";
+        return;
+      }
+      if (password.length < 6) {
+        authMessage.textContent = "Passwords need at least 6 characters.";
+        return;
+      }
+
+      authBusy = true;
+      signInButton.disabled = true;
+      signUpButton.disabled = true;
+      authMessage.textContent = "One moment…";
+
+      try {
+        if (kind === "in") {
+          const { data, error } = await db.auth.signInWithPassword({
+            email: email,
+            password: password
+          });
+          if (error) {
+            authMessage.textContent = friendlyAuthError(error);
+            return;
+          }
+          signedInEmail = (data.user && data.user.email) || email;
+          await enterApp();
+
+        } else {
+          const { data, error } = await db.auth.signUp({
+            email: email,
+            password: password
+          });
+          if (error) {
+            authMessage.textContent = friendlyAuthError(error);
+            return;
+          }
+          if (data.session) {
+            // This project creates accounts instantly — you're in.
+            signedInEmail = (data.user && data.user.email) || email;
+            await enterApp();
+          } else {
+            // This project asks new users to confirm their email first.
+            authMessage.textContent =
+              "Account created! Open your email, click the confirmation link, then sign in here.";
+          }
+        }
+      } catch (err) {
+        // Network down, service unreachable, etc.
+        authMessage.textContent = "Couldn't reach the cloud — check your internet connection.";
+      } finally {
+        authBusy = false;
+        signInButton.disabled = false;
+        signUpButton.disabled = false;
+      }
+    }
+
+    signInButton.addEventListener("click", () => tryAuth("in"));
+    signUpButton.addEventListener("click", () => tryAuth("up"));
+    authEmail.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") tryAuth("in");
+    });
+    authPassword.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") tryAuth("in");
+    });
+
+    logoutButton.addEventListener("click", async () => {
+      await db.auth.signOut();
+      location.reload();    // come back as a signed-out visitor
+    });
+
+    // =============================================================
+    // G. Entering the app (any engine) and the habit UI itself
+    // =============================================================
+    async function enterApp() {
+      // Fetch the list from wherever it lives. The [...spread]
+      // makes our own working copy, so the UI list and the
+      // engine's saved list are managed in exactly one place each.
+      try {
+        habits = [...await engine.loadHabits()];
+      } catch (err) {
+        if (cloudOn) {
+          showAuth("Couldn't load your habits — check your internet connection, then sign in again.");
+          return;
+        }
+        habits = [];
+      }
+
+      // Small housekeeping depending on which engine is plugged in.
+      userLine.textContent = cloudOn ? "signed in as " + signedInEmail : "";
+      logoutButton.classList.toggle("hidden", !cloudOn);
+      lockNowButton.classList.toggle("hidden", cloudOn);
+
+      showScreen(appScreen);
+      todayLabel.textContent = niceToday();
+      hideStatus();
+      renderHabits();
+      newHabitInput.focus();
+    }
+
+    addForm.addEventListener("submit", async (event) => {
+      event.preventDefault();               // stop the browser reloading the page
+      const name = newHabitInput.value.trim();
+      if (name === "") return;
+      newHabitInput.value = "";
+
+      try {
+        const habit = await engine.addHabit(name);
+        habits.push(habit);
+      } catch (err) {
+        newHabitInput.value = name;         // don't lose what was typed
+        showStatus("⚠️ Couldn't save that habit — check your connection and try again.");
+        return;
+      }
+      hideStatus();
+      renderHabits();
+    });
+
+    // Tick or untick today. The screen updates instantly, then we
+    // save behind the scenes — and if saving fails, we calmly undo.
+    async function toggleToday(habit) {
+      const key = todayKey();
+      const wasDone = habit.days[key] === true;
+      if (wasDone) delete habit.days[key];
+      else habit.days[key] = true;
+      renderHabits();
+
+      try {
+        await engine.setDays(habit);
+      } catch (err) {
+        if (wasDone) habit.days[key] = true;   // put it back...
+        else delete habit.days[key];           // ...exactly as it was
+        renderHabits();
+        showStatus("⚠️ Couldn't save that change — check your connection and try again.");
+      }
+    }
+
+    // Rebuild the visible list from our working copy.
+    // (unchanged from Step 1, except the two async handlers above)
+    function renderHabits() {
+      habitList.innerHTML = "";            // wipe the old list
+      emptyMsg.classList.toggle("hidden", habits.length > 0);
+
+      for (const habit of habits) {
+        const doneToday = habit.days[todayKey()] === true;
+
+        const row = document.createElement("li");
+        row.className = "habit-row" + (doneToday ? " done" : "");
+
+        const nameBox = document.createElement("span");
+        nameBox.className = "habit-name";
+        nameBox.textContent = habit.name;
+
+        const streakBox = document.createElement("span");
+        streakBox.className = "streak";
+        const streak = getStreak(habit);
+        streakBox.textContent = streak > 0
+          ? "🔥 " + streak + "-day streak"
+          : "no streak yet";
+
+        const doneButton = document.createElement("button");
+        doneButton.className = "done-button";
+        doneButton.textContent = doneToday ? "✓ Done today" : "Mark done";
+        doneButton.addEventListener("click", () => toggleToday(habit));
+
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "delete-button";
+        deleteButton.textContent = "✕";
+        deleteButton.title = "Delete this habit";
+        deleteButton.addEventListener("click", async () => {
+          const sure = window.confirm('Delete "' + habit.name + '" and its history?');
+          if (!sure) return;
+          try {
+            await engine.removeHabit(habit);
+          } catch (err) {
+            showStatus("⚠️ Couldn't delete that habit — check your connection and try again.");
+            return;
+          }
+          habits = habits.filter((h) => h !== habit);
+          hideStatus();
+          renderHabits();
+        });
+
+        row.append(nameBox, streakBox, doneButton, deleteButton);
+        habitList.append(row);
+      }
+    }
+
+    // =============================================================
+    // H. Startup — decide which gate to show, then show it.
+    // =============================================================
+    async function startApp() {
+      const urlFilled = CLOUD.url.trim() !== "";
+      const keyFilled = CLOUD.key.trim() !== "";
+
+      // A gentle guard: one value pasted, the other forgotten.
+      if (urlFilled !== keyFilled) {
+        loadingText.textContent =
+          "⚠️ The CLOUD settings look half-filled — both the url and the key are needed. " +
+          "Open this file in Notepad and check the ★ section near the top of the script.";
+        return;
+      }
+
+      if (cloudOn) {
+        // The library failed to load (offline, most likely).
+        if (typeof supabase === "undefined") {
+          loadingText.textContent =
+            "⚠️ Couldn't load the cloud library — check your internet connection and refresh.";
+          return;
+        }
+        db = supabase.createClient(CLOUD.url.trim(), CLOUD.key.trim());
+
+        // Already signed in from a previous visit? The library
+        // remembers the session in the browser — like a
+        // "stay logged in" checkbox we never had to build.
+        const { data } = await db.auth.getSession();
+        if (data && data.session) {
+          signedInEmail = (data.session.user && data.session.user.email) || "";
+          await enterApp();
+        } else {
+          showAuth("");
+        }
+      } else {
+        // LOCAL MODE: the Step 1 experience, untouched.
+        setLockMode(appData.pin === null ? "create" : "enter");
+        showScreen(lockScreen);
+        pinInput.focus();
+      }
+    }
+
+    startApp();
+  </script>
+</body>
+</html>
