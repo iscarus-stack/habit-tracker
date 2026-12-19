@@ -1300,20 +1300,45 @@
       tryTestNotification();
     });
 
-    function tryTestNotification() {
-      if (Notification.permission === "granted") {
-        try {
-          new Notification("🔥 Habit Tracker", {
-            body: "Test notification — this is how your reminder will look."
-          });
-          settingsMessage.textContent = "Sent! (No pop-up? Check your device's notification settings.)";
-        } catch (err) {
-          settingsMessage.textContent = "The browser blocked the pop-up.";
+    // Show a local notification the way every platform accepts.
+    // Desktop browsers allow the simple page constructor, but
+    // Android Chrome refuses it ("Illegal constructor") and only
+    // lets notifications out through the service worker — so we
+    // try that route first and keep the old one as a fallback.
+    async function showLocalNotification(title, body) {
+      try {
+        if ("serviceWorker" in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.showNotification(title, { body: body, icon: "icon-192.png" });
+            return true;
+          }
         }
-      } else {
+        if ("Notification" in window && Notification.permission === "granted") {
+          new Notification(title, { body: body });
+          return true;
+        }
+      } catch (err) {}
+      return false;
+    }
+
+    async function tryTestNotification() {
+      if (!("Notification" in window)) {
+        settingsMessage.textContent = "This browser doesn't support notifications.";
+        return;
+      }
+      if (Notification.permission !== "granted") {
         settingsMessage.textContent =
           "The browser said no to notifications — the in-app banner will do the nudging instead.";
+        return;
       }
+      const shown = await showLocalNotification(
+        "🔥 Habit Tracker",
+        "Test notification — this is how your reminder will look."
+      );
+      settingsMessage.textContent = shown
+        ? "Sent! (No pop-up? Check your device's notification settings.)"
+        : "The browser blocked the pop-up.";
     }
 
     // Runs every 30 seconds while the app is open, and once right
@@ -1338,7 +1363,7 @@
 
       const body = waiting + " habit" + (waiting === 1 ? "" : "s") + " still waiting today.";
       if ("Notification" in window && Notification.permission === "granted") {
-        try { new Notification("🔥 Habit reminder", { body: body }); } catch (err) {}
+        showLocalNotification("🔥 Habit reminder", body);
       }
       showStatus("🔥 Reminder: " + body);
     }
