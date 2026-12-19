@@ -243,6 +243,115 @@
     .stat-chip .num { font-size: 18px; font-weight: 700; color: #4f6df5; }
     .stat-chip .lbl { font-size: 11px; color: #808aa3; margin-top: 2px; }
 
+    /* The two little view tabs (a prelude to the bottom bar) */
+    .view-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+    .view-tab {
+      flex: 1;
+      padding: 10px;
+      font-size: 14px;
+      color: #5b6377;
+      background: white;
+      border: 2px solid #d7dce8;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .view-tab.on {
+      color: white;
+      background: #4f6df5;
+      border-color: #4f6df5;
+    }
+
+    /* ---------- The month calendar ---------- */
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .cal-title { font-size: 17px; font-weight: 700; }
+    .cal-nav {
+      width: 38px;
+      height: 38px;
+      font-size: 20px;
+      color: #4f6df5;
+      background: white;
+      border: 2px solid #d7dce8;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      background: white;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+    }
+    .cal-dow {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #a0a8bd;
+      padding-bottom: 6px;
+    }
+    .cal-day {
+      aspect-ratio: 1 / 1.2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 14px;
+      color: #1c2333;
+      border-radius: 8px;
+    }
+    .cal-day.today { background: #f0f3ff; font-weight: 700; }
+    .cal-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #e2e6f0;
+    }
+    .cal-dot.done { background: #2fbf71; }
+    .cal-hint {
+      text-align: center;
+      font-size: 12px;
+      color: #a0a8bd;
+      margin-top: 10px;
+    }
+
+    /* ---------- The ⚙ settings card ---------- */
+    #settingsButton { margin-top: 0; }
+
+    .settings-card {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      text-align: center;
+      box-shadow: 0 6px 24px rgba(28, 35, 51, 0.08);
+    }
+    .settings-card h2 { font-size: 20px; margin-bottom: 6px; }
+    .settings-lbl { color: #5b6377; margin-top: 14px; }
+    .settings-card input[type="time"] {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      font-size: 18px;
+      text-align: center;
+      border: 2px solid #d7dce8;
+      border-radius: 10px;
+      outline: none;
+    }
+    .settings-card input[type="time"]:focus { border-color: #4f6df5; }
+    .settings-note {
+      font-size: 12px;
+      color: #a0a8bd;
+      margin-top: 14px;
+      text-align: left;
+    }
+    #settingsMessage { min-height: 20px; margin-top: 10px; color: #2e9e6b; }
+
     .streak {
       flex: 1;                        /* eats spare space, pushing buttons right */
       text-align: right;
@@ -342,6 +451,7 @@
         <h1>🔥 My Habits</h1>
         <button id="lockNowButton" class="link-button">🔒 Lock</button>
         <button id="logoutButton" class="link-button hidden">Log out</button>
+        <button id="settingsButton" class="link-button">⚙ Settings</button>
       </div>
       <p id="todayLabel"></p>
       <p id="userLine"></p>
@@ -350,19 +460,58 @@
     <!-- Three little live counters: habits, today's progress, best streak -->
     <div id="statsBar" class="statsbar"></div>
 
-    <form id="addHabitForm">
-      <input id="newHabitInput" placeholder="e.g. Read 10 pages" maxlength="40">
-      <button type="submit">Add</button>
-    </form>
+    <!-- The two views, switched by the tabs below -->
+    <div id="viewTabs" class="view-tabs">
+      <button id="listTabButton" class="view-tab on" type="button">📋 Habits</button>
+      <button id="calendarTabButton" class="view-tab" type="button">📅 Calendar</button>
+    </div>
 
-    <!-- Appears only when a save to the cloud fails -->
-    <div id="statusBar" class="statusbar hidden"></div>
+    <div id="listView">
+      <form id="addHabitForm">
+        <input id="newHabitInput" placeholder="e.g. Read 10 pages" maxlength="40">
+        <button type="submit">Add</button>
+      </form>
 
-    <p id="emptyMessage" class="hidden">
-      No habits yet — add your first one above!
-    </p>
+      <!-- Appears only when a save to the cloud fails -->
+      <div id="statusBar" class="statusbar hidden"></div>
 
-    <ul id="habitList"></ul>
+      <p id="emptyMessage" class="hidden">
+        No habits yet — add your first one above!
+      </p>
+
+      <ul id="habitList"></ul>
+    </div>
+
+    <!-- A month at a glance: every day you completed any habit -->
+    <div id="calendarView" class="hidden">
+      <div class="cal-head">
+        <button id="calPrevButton" class="cal-nav" type="button">‹</button>
+        <span id="calTitle" class="cal-title"></span>
+        <button id="calNextButton" class="cal-nav" type="button">›</button>
+      </div>
+      <div id="calGrid" class="cal-grid"></div>
+      <p class="cal-hint">a green dot = at least one habit completed that day</p>
+    </div>
+
+    <!-- ⚙ Settings: the daily reminder lives here (local tier for
+         now; the Edge Function build will reuse this setting) -->
+    <div id="settingsView" class="hidden">
+      <div class="settings-card">
+        <h2>⚙ Settings</h2>
+        <p class="settings-lbl">Daily reminder</p>
+        <input id="reminderTimeInput" type="time">
+        <button id="saveReminderButton" class="secondary-button" type="button">Save reminder time</button>
+        <button id="testNotificationButton" class="secondary-button" type="button">Send a test notification</button>
+        <p id="settingsMessage"></p>
+        <p class="settings-note">
+          This nudge works while the app is open (or installed and running):
+          once per day, only if something's left unticked. True
+          closed-app delivery is backlog item 2 — and it will reuse this
+          exact setting.
+        </p>
+        <button id="settingsDoneButton" class="big-button" type="button">Done</button>
+      </div>
+    </div>
   </div>
 
   <!-- ========== PART 3: THE JAVASCRIPT — behavior + engines ========== -->
@@ -421,6 +570,21 @@
     const statsBar      = document.getElementById("statsBar");
     const statusBar     = document.getElementById("statusBar");
     const habitList     = document.getElementById("habitList");
+    const listView      = document.getElementById("listView");
+    const calendarView  = document.getElementById("calendarView");
+    const listTabButton      = document.getElementById("listTabButton");
+    const calendarTabButton  = document.getElementById("calendarTabButton");
+    const calPrevButton = document.getElementById("calPrevButton");
+    const calNextButton = document.getElementById("calNextButton");
+    const calTitle      = document.getElementById("calTitle");
+    const calGrid       = document.getElementById("calGrid");
+    const settingsButton     = document.getElementById("settingsButton");
+    const settingsView       = document.getElementById("settingsView");
+    const reminderTimeInput  = document.getElementById("reminderTimeInput");
+    const saveReminderButton = document.getElementById("saveReminderButton");
+    const testNotificationButton = document.getElementById("testNotificationButton");
+    const settingsMessage    = document.getElementById("settingsMessage");
+    const settingsDoneButton = document.getElementById("settingsDoneButton");
 
     // The four screens. Exactly one is visible at any moment.
     const screens = [loadingScreen, authScreen, lockScreen, appScreen];
@@ -787,8 +951,10 @@
       showScreen(appScreen);
       todayLabel.textContent = niceToday();
       hideStatus();
+      showView("list");                     // always open on the habit list
       renderHabits();
       newHabitInput.focus();
+      checkReminder();                      // in case it's already past reminder time
     }
 
     addForm.addEventListener("submit", async (event) => {
@@ -933,6 +1099,203 @@
         statsBar.append(chip);
       }
     }
+
+    // =============================================================
+    // J. The two views: habit list and month calendar — a small
+    //    preview of the redesign's future bottom tab bar.
+    // =============================================================
+    let currentView = "list";                // which view is active
+    let calMonth = new Date();
+    calMonth.setDate(1);                     // park on the 1st of the current month
+
+    function showView(which) {
+      currentView = which;
+      settingsView.classList.add("hidden");
+      const showList = which === "list";
+      listView.classList.toggle("hidden", !showList);
+      calendarView.classList.toggle("hidden", showList);
+      listTabButton.classList.toggle("on", showList);
+      calendarTabButton.classList.toggle("on", !showList);
+      if (showList) renderHabits();          // keep both views fresh on arrival
+      else renderCalendar();
+    }
+
+    listTabButton.addEventListener("click", () => showView("list"));
+    calendarTabButton.addEventListener("click", () => showView("calendar"));
+    calPrevButton.addEventListener("click", () => {
+      calMonth.setMonth(calMonth.getMonth() - 1);
+      renderCalendar();
+    });
+    calNextButton.addEventListener("click", () => {
+      calMonth.setMonth(calMonth.getMonth() + 1);
+      renderCalendar();
+    });
+
+    // Draw one month. For each day we ask every habit: "were you
+    // ticked that day?" — one green dot under the date if any
+    // habit says yes.
+    function renderCalendar() {
+      const year  = calMonth.getFullYear();
+      const month = calMonth.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayK = todayKey();
+
+      calTitle.textContent = firstDay.toLocaleDateString(undefined, {
+        month: "long", year: "numeric"
+      });
+
+      calGrid.innerHTML = "";
+
+      const labels = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+      for (const label of labels) {
+        const dow = document.createElement("span");
+        dow.className = "cal-dow";
+        dow.textContent = label;
+        calGrid.append(dow);
+      }
+
+      // Blank cells before the 1st, so the 1st lands on its weekday
+      for (let i = 0; i < firstDay.getDay(); i++) {
+        const blank = document.createElement("span");
+        blank.className = "cal-day";
+        calGrid.append(blank);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = dayKey(new Date(year, month, day));
+        const doneCount = habits.filter((h) => h.days[key] === true).length;
+        const cell = document.createElement("span");
+        cell.className = "cal-day" + (key === todayK ? " today" : "");
+        cell.textContent = String(day);
+        const dot = document.createElement("span");
+        dot.className = "cal-dot" + (doneCount > 0 ? " done" : "");
+        if (doneCount > 0) {
+          dot.title = doneCount + " habit" + (doneCount === 1 ? "" : "s") + " completed";
+        }
+        cell.append(dot);
+        calGrid.append(cell);
+      }
+    }
+
+    // Open/close the ⚙ card. Closing returns you to wherever you were.
+    function showSettings(show) {
+      const showing = show === true;
+      settingsView.classList.toggle("hidden", !showing);
+      viewTabs.classList.toggle("hidden", showing);
+      if (showing) {
+        listView.classList.add("hidden");
+        calendarView.classList.add("hidden");
+        if (reminder.time) reminderTimeInput.value = reminder.time;
+        settingsMessage.textContent = "";
+      } else {
+        showView(currentView);
+      }
+    }
+
+    settingsButton.addEventListener("click", () => {
+      showSettings(settingsView.classList.contains("hidden"));
+    });
+    settingsDoneButton.addEventListener("click", () => showSettings(false));
+
+    // =============================================================
+    // K. The daily reminder — local tier. Set a time in Settings;
+    //    while the app is open (or installed and running) we check
+    //    the clock every 30 seconds and — once per day, only if
+    //    something's still unticked — nudge with a notification
+    //    plus the banner strip. The closed-app version (backlog
+    //    item 2: a Supabase Edge Function) will reuse this exact
+    //    saved setting, so setting it now is future-proof.
+    // =============================================================
+    const REMINDER_KEY = "habitTrackerReminder";
+
+    function loadReminder() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(REMINDER_KEY));
+        if (saved && typeof saved.time === "string") return saved;
+      } catch (err) {}
+      return { time: "", lastNotified: "" };
+    }
+
+    let reminder = loadReminder();
+
+    function saveReminder() {
+      localStorage.setItem(REMINDER_KEY, JSON.stringify(reminder));
+    }
+
+    saveReminderButton.addEventListener("click", () => {
+      const t = reminderTimeInput.value;
+      if (!t) {
+        settingsMessage.textContent = "Pick a time first.";
+        return;
+      }
+      reminder.time = t;
+      reminder.lastNotified = "";
+      saveReminder();
+      // Asking permission for notifications must happen inside a
+      // click like this one — browsers insist on a real gesture.
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+      settingsMessage.textContent = "Saved — I'll nudge you at " + t + " while the app is open.";
+    });
+
+    testNotificationButton.addEventListener("click", () => {
+      if (!("Notification" in window)) {
+        settingsMessage.textContent = "This browser doesn't support notifications.";
+        return;
+      }
+      if (Notification.permission !== "granted") {
+        Notification.requestPermission().then(() => tryTestNotification());
+        return;
+      }
+      tryTestNotification();
+    });
+
+    function tryTestNotification() {
+      if (Notification.permission === "granted") {
+        try {
+          new Notification("🔥 Habit Tracker", {
+            body: "Test notification — this is how your reminder will look."
+          });
+          settingsMessage.textContent = "Sent! (No pop-up? Check your device's notification settings.)";
+        } catch (err) {
+          settingsMessage.textContent = "The browser blocked the pop-up.";
+        }
+      } else {
+        settingsMessage.textContent =
+          "The browser said no to notifications — the in-app banner will do the nudging instead.";
+      }
+    }
+
+    // Runs every 30 seconds while the app is open, and once right
+    // after entering the app. (The banner lives in the list view —
+    // deliberate: that's where the ticking happens.)
+    function checkReminder() {
+      if (!reminder.time) return;
+      const now = new Date();
+      const todayK = todayKey();
+      if (reminder.lastNotified === todayK) return;      // one nudge per day
+
+      const parts = reminder.time.split(":");
+      const reminderMinutes = Number(parts[0]) * 60 + Number(parts[1]);
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      if (nowMinutes < reminderMinutes) return;          // not yet time
+
+      const waiting = habits.filter((h) => h.days[todayK] !== true).length;
+      if (waiting === 0) return;                        // all done — rest!
+
+      reminder.lastNotified = todayK;
+      saveReminder();
+
+      const body = waiting + " habit" + (waiting === 1 ? "" : "s") + " still waiting today.";
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification("🔥 Habit reminder", { body: body }); } catch (err) {}
+      }
+      showStatus("🔥 Reminder: " + body);
+    }
+
+    setInterval(checkReminder, 30000);
 
     // =============================================================
     // H. Startup — decide which gate to show, then show it.

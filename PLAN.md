@@ -40,16 +40,22 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
    (same SQL Editor pattern as before). Absorbs the old "weekly
    insights" idea as the Stats tab. Spec: DESIGN-BRIEF.md (draft v0
    written — finalize with answers to its five open questions).
-2. **Daily reminder notifications** — Supabase Edge Function + web
-   push. Introduces Edge Functions: tiny server-side code that
-   holds secrets we never put in the browser.
-3. **Google Calendar integration** — the app pushes schedule and
-   notes to YOUR Google calendar. Reuses the Edge Function pattern
-   from item 2. Needs one-time Google Cloud setup + an "allow
-   access" OAuth handshake, refresh token stored server-side.
-   Design call: scheduled habits as real events vs one tidy daily
-   summary note. Quick win available early: one-tap
-   "Add to Google Calendar" links — zero setup, no OAuth.
+2. **Daily reminder notifications** — closed-app delivery via a
+   Supabase Edge Function + web push + a daily schedule.
+   **Local tier shipped Dec 18:** the ⚙ Settings screen (reminder
+   time, once-per-day nudges while the app is open or installed and
+   running, graceful fallback to an in-app banner) plus dormant
+   `push` handlers in sw.js — the Edge Function session reuses the
+   saved setting and needs no client changes.
+3. **Google Calendar integration — both directions.** Outbound:
+   the app pushes schedule and notes to YOUR Google calendar.
+   Inbound: your Google Calendar events display inside the app's
+   Calendar view. Both need the same one-time Google Cloud setup +
+   an "allow access" OAuth handshake, with the refresh token stored
+   in an Edge Function (secret-keeping lesson #3). Design call:
+   scheduled habits as real events vs one tidy daily summary note.
+   Quick win available early: one-tap "Add to Google Calendar"
+   links — zero setup, no OAuth.
 4. **Optional daily-PIN privacy overlay** — the "verify once a day"
    feel from the original vision, layered over the real login.
 5. **Desktop context tracker** (original plan's Phase 2) — Python

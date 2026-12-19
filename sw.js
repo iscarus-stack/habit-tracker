@@ -76,3 +76,29 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+// ============================================================
+//  FUTURE: real push notifications. These handlers sleep until
+//  a server starts sending pushes (backlog item 2: a Supabase
+//  Edge Function on a daily schedule). They are wired up NOW so
+//  that day needs no changes to this file.
+// ============================================================
+self.addEventListener("push", (event) => {
+  let body = "Time to tick your habits!";
+  try {
+    const data = event.data.json();
+    if (data && data.body) body = data.body;
+  } catch (err) {}
+  event.waitUntil(
+    self.registration.showNotification("🔥 Habit Tracker", {
+      body: body,
+      icon: "icon-192.png",
+      badge: "icon-192.png"
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(clients.openWindow("./"));
+});
