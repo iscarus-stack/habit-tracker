@@ -5,10 +5,12 @@
 > your phone via DEVLOG.md, with Gemini's help, or at the resume
 > session. Everything else is decided.
 >
-> **Early delivery, Dec 18:** two pieces shipped ahead of the full
-> redesign — the week-of-dots rows and the three stats chips
-> (habits / done today / best streak). Bottom tabs, categories, the
-> calendar view, and the full Stats tab remain the build sessions.
+> **Early delivery, Dec 18:** three pieces shipped ahead of the full
+> redesign — the week-of-dots rows, the three stats chips
+> (habits / done today / best streak), and the month Calendar view
+> with green-dot days and ‹ › month browsing (with Habits/Calendar
+> view tabs). Bottom tabs, categories, weekly/monthly habits, and
+> the full Stats tab remain the build sessions.
 
 ## What we're building
 

@@ -1,0 +1,152 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Habit Tracker Project//Schedule//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+
+BEGIN:VEVENT
+UID:exercise-day-1@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261219T200000
+DTEND:20261219T203000
+SUMMARY:📘 Day 1: first deploy — change the page color
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 1 (~20 min). Edit index.html on github.com with the pencil icon. Ship it and watch it go live.
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-2@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261220T200000
+DTEND:20261220T203000
+SUMMARY:📘 Day 2: titles and emoji
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 2 (~20 min).
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-3@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261221T200000
+DTEND:20261221T203000
+SUMMARY:📘 Day 3: the ghost text
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 3 (~20 min).
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-4@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261222T200000
+DTEND:20261222T203000
+SUMMARY:📘 Day 4: button words live in JavaScript
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 4 (~20 min).
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-5@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261223T200000
+DTEND:20261223T203000
+SUMMARY:📘 Day 5: streak wording
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 5 (~20 min).
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-6@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261224T200000
+DTEND:20261224T203000
+SUMMARY:📘 Day 6: your sign-in tagline
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 6 (~20 min).
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-7@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261225T200000
+DTEND:20261225T203000
+SUMMARY:📘 Day 7: rounded corners
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 7 (~20 min).
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-8@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261226T200000
+DTEND:20261226T203000
+SUMMARY:📘 Day 8: re-theming across two files
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 8 (~25 min).
+END:VEVENT
+
+BEGIN:VEVENT
+UID:exercise-day-9@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261227T200000
+DTEND:20261227T203000
+SUMMARY:📘 Day 9: free change + reflection
+DESCRIPTION:Open EXERCISES.md in the repo and follow Day 9. Then jot your DEVLOG.md notes for tomorrow's resume session.
+END:VEVENT
+
+BEGIN:VEVENT
+UID:resume-session-20261228@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20261228T190000
+DTEND:20261228T193000
+SUMMARY:🔙 Resume the habit-tracker project (30 min)
+DESCRIPTION:Back at the PC. Start a FRESH OpenCode session (keeps credits lean) and paste the resume prompt from PLAN.md. Review your EXERCISES.md changes and DEVLOG.md notes together.
+END:VEVENT
+
+BEGIN:VEVENT
+UID:build-1-insights-20270103@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20270103T140000
+DTEND:20270103T160000
+SUMMARY:🛠 Build session 1: Weekly insights screen (2h)
+DESCRIPTION:Fresh OpenCode session. Paste: "Open the habit-tracker folder and read PLAN.md first. Build backlog item 1 — the weekly insights screen. I'm a beginner — plain English. Test before handing back." One task per session keeps credits lean.
+END:VEVENT
+
+BEGIN:VEVENT
+UID:build-2-notifications-20270110@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20270110T140000
+DTEND:20270110T160000
+SUMMARY:🔔 Build session 2: Daily reminder notifications (2h)
+DESCRIPTION:Fresh OpenCode session. Paste: "Open the habit-tracker folder and read PLAN.md first. Build backlog item 2 — daily reminders via a Supabase Edge Function and web push. Plain English. Test before handing back."
+END:VEVENT
+
+BEGIN:VEVENT
+UID:build-3-maestro-20270117@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20270117T140000
+DTEND:20270117T160000
+SUMMARY:🤖 Build session 3: Maestro orchestration setup (2h)
+DESCRIPTION:Tooling day. Install Node.js then Maestro (check its README for current install steps). Configure free Gemini as planner and OpenCode as builder then run one real task through the pipeline. This is your AI-orchestration learning goal.
+END:VEVENT
+
+BEGIN:VEVENT
+UID:build-4-desktop-1-20270124@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20270124T140000
+DTEND:20270124T160000
+SUMMARY:🖥 Build session 4: Desktop context tracker — part 1 (2h)
+DESCRIPTION:Backlog item 4. Python background script + Chromium extension (works in Chrome and Opera). Privacy rule from PLAN.md: log app names and domains only — never content.
+END:VEVENT
+
+BEGIN:VEVENT
+UID:build-5-desktop-2-20270131@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20270131T140000
+DTEND:20270131T160000
+SUMMARY:🖥 Build session 5: Desktop tracker part 2 / or PIN overlay (2h)
+DESCRIPTION:Flexible session — read your latest DEVLOG.md and PLAN.md first then build whatever earned priority. Default: finish the desktop tracker or the daily-PIN privacy overlay.
+END:VEVENT
+
+BEGIN:VEVENT
+UID:monthly-backlog-prune@iscarus-stack.github.io
+DTSTAMP:20261218T220000Z
+DTSTART:20270207T100000
+DTEND:20270207T101500
+RRULE:FREQ=MONTHLY;BYDAY=1SU;COUNT=6
+SUMMARY:🧠 15 min: prune the PLAN.md backlog
+DESCRIPTION:Re-read PLAN.md. Mark what's done move what stalled pick the next priority. One build task per session. Update the file on GitHub from any device.
+END:VEVENT
+
+END:VCALENDAR

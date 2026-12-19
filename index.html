@@ -333,7 +333,7 @@
     }
     .settings-card h2 { font-size: 20px; margin-bottom: 6px; }
     .settings-lbl { color: #5b6377; margin-top: 14px; }
-    .settings-card input[type="time"] {
+    .settings-card select {
       width: 100%;
       margin-top: 10px;
       padding: 12px;
@@ -342,8 +342,9 @@
       border: 2px solid #d7dce8;
       border-radius: 10px;
       outline: none;
+      background: white;
     }
-    .settings-card input[type="time"]:focus { border-color: #4f6df5; }
+    .settings-card select:focus { border-color: #4f6df5; }
     .settings-note {
       font-size: 12px;
       color: #a0a8bd;
@@ -499,15 +500,21 @@
       <div class="settings-card">
         <h2>⚙ Settings</h2>
         <p class="settings-lbl">Daily reminder</p>
-        <input id="reminderTimeInput" type="time">
+        <select id="reminderTimeSelect"></select>
         <button id="saveReminderButton" class="secondary-button" type="button">Save reminder time</button>
         <button id="testNotificationButton" class="secondary-button" type="button">Send a test notification</button>
+
+        <p class="settings-lbl">Phone reminders — they find you even when the app is closed</p>
+        <button id="enablePushButton" class="secondary-button" type="button">🔔 Enable on this device</button>
+        <p id="pushStatus"></p>
+
         <p id="settingsMessage"></p>
         <p class="settings-note">
-          This nudge works while the app is open (or installed and running):
-          once per day, only if something's left unticked. True
-          closed-app delivery is backlog item 2 — and it will reuse this
-          exact setting.
+          Two layers: the in-app banner works while the app is open.
+          "Enable on this device" registers this phone for the real
+          thing — a buzz sent by your scheduler at the saved time,
+          even with the app fully closed. Enable it once per device
+          you want buzzed.
         </p>
         <button id="settingsDoneButton" class="big-button" type="button">Done</button>
       </div>
@@ -539,6 +546,11 @@
     };
 
     const cloudOn = CLOUD.url.trim() !== "" && CLOUD.key.trim() !== "";
+
+    // The push key: public by design, exactly like the Supabase
+    // publishable key. Its private twin lives only inside the Edge
+    // Function's secrets — never in this file.
+    const PUSH_KEY = "BPnX9ameMGMxnYC6mRVRZnI2I5wocGhnHi6Wt3mALraOFxRFsqov7CLdOyisPQdGTfqH57dmo_GKOdKeGPEWXzY";
 
     // =============================================================
     // A. Handy shortcuts to the HTML elements
@@ -580,11 +592,13 @@
     const calGrid       = document.getElementById("calGrid");
     const settingsButton     = document.getElementById("settingsButton");
     const settingsView       = document.getElementById("settingsView");
-    const reminderTimeInput  = document.getElementById("reminderTimeInput");
+    const reminderTimeSelect = document.getElementById("reminderTimeSelect");
     const saveReminderButton = document.getElementById("saveReminderButton");
     const testNotificationButton = document.getElementById("testNotificationButton");
     const settingsMessage    = document.getElementById("settingsMessage");
     const settingsDoneButton = document.getElementById("settingsDoneButton");
+    const enablePushButton   = document.getElementById("enablePushButton");
+    const pushStatus         = document.getElementById("pushStatus");
 
     // The four screens. Exactly one is visible at any moment.
     const screens = [loadingScreen, authScreen, lockScreen, appScreen];
@@ -943,6 +957,15 @@
         habits = [];
       }
 
+      // In cloud mode, agree with the server on when to buzz you.
+      if (cloudOn) {
+        const { data: s } = await db.from("user_settings").select("reminder_time").maybeSingle();
+        if (s && s.reminder_time && s.reminder_time !== reminder.time) {
+          reminder = { time: s.reminder_time, lastNotified: "" };
+          saveReminder();
+        }
+      }
+
       // Small housekeeping depending on which engine is plugged in.
       userLine.textContent = cloudOn ? "signed in as " + signedInEmail : "";
       logoutButton.classList.toggle("hidden", !cloudOn);
@@ -1186,7 +1209,7 @@
       if (showing) {
         listView.classList.add("hidden");
         calendarView.classList.add("hidden");
-        if (reminder.time) reminderTimeInput.value = reminder.time;
+        if (reminder.time) reminderTimeSelect.value = reminder.time;
         settingsMessage.textContent = "";
       } else {
         showView(currentView);
@@ -1209,6 +1232,28 @@
     // =============================================================
     const REMINDER_KEY = "habitTrackerReminder";
 
+    // Fill the reminder dropdown with friendly labels like "8:00 PM".
+    // (A dropdown beats a clock picker: identical and unambiguous on
+    // every device — no hunting for a hidden AM/PM toggle.)
+    (function buildReminderOptions() {
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "— pick a time —";
+      reminderTimeSelect.append(placeholder);
+      for (let minutes = 6 * 60; minutes <= 23 * 60 + 30; minutes += 30) {
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        const value = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+        const label = new Date(2026, 0, 1, h, m).toLocaleTimeString(undefined, {
+          hour: "numeric", minute: "2-digit"
+        });
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = label;
+        reminderTimeSelect.append(opt);
+      }
+    })();
+
     function loadReminder() {
       try {
         const saved = JSON.parse(localStorage.getItem(REMINDER_KEY));
@@ -1224,7 +1269,7 @@
     }
 
     saveReminderButton.addEventListener("click", () => {
-      const t = reminderTimeInput.value;
+      const t = reminderTimeSelect.value;
       if (!t) {
         settingsMessage.textContent = "Pick a time first.";
         return;
@@ -1237,7 +1282,10 @@
       if ("Notification" in window && Notification.permission === "default") {
         Notification.requestPermission();
       }
-      settingsMessage.textContent = "Saved — I'll nudge you at " + t + " while the app is open.";
+      settingsMessage.textContent = "Saved — reminder set for " + t + ".";
+      // In cloud mode, also tell the server, so the scheduler — and
+      // every device you own — agrees on when to buzz you.
+      if (cloudOn) saveCloudSettings();
     });
 
     testNotificationButton.addEventListener("click", () => {
@@ -1296,6 +1344,85 @@
     }
 
     setInterval(checkReminder, 30000);
+
+    // =============================================================
+    // L. Phone reminders — the real thing. This device hands its
+    //    push address to the service, we store that address in
+    //    your database, and your scheduler (every 15 minutes)
+    //    asks the Edge Function to buzz every device whose owner
+    //    asked for it, at the owner's own saved time.
+    // =============================================================
+    function base64UrlToBytes(b64) {
+      const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+      const bin = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    function bytesToBase64(bytes) {
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    // Tell the server when to buzz you, in your own clock's words.
+    async function saveCloudSettings() {
+      if (!cloudOn || !db) return;
+      try {
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        await db.from("user_settings").upsert({
+          reminder_time: reminder.time,
+          timezone: timezone,
+        });
+      } catch (err) {
+        // The local reminder still works; the server just didn't
+        // hear us this once — it will on the next save.
+      }
+    }
+
+    async function enablePush() {
+      if (!cloudOn) {
+        pushStatus.textContent = "Phone reminders need your cloud account — sign in first.";
+        return;
+      }
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        pushStatus.textContent = "This browser can't receive phone reminders.";
+        return;
+      }
+      pushStatus.textContent = "Asking your permission…";
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        pushStatus.textContent = "The browser said no — check this site's notification permission.";
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) {
+          sub = await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: base64UrlToBytes(PUSH_KEY),
+          });
+        }
+        // Save this device's push address — the exact shape the
+        // Edge Function knows how to buzz.
+        const { error } = await db.from("push_subscriptions").upsert({
+          endpoint: sub.endpoint,
+          keys: {
+            p256dh: bytesToBase64(new Uint8Array(sub.getKey("p256dh"))),
+            auth:   bytesToBase64(new Uint8Array(sub.getKey("auth"))),
+          },
+        }, { onConflict: "user_id,endpoint" });
+        if (error) throw error;
+        pushStatus.textContent = "✅ This device will now be buzzed — even with the app closed.";
+      } catch (err) {
+        pushStatus.textContent =
+          "Couldn't register this device — " + (err.message || "check your connection.");
+      }
+    }
+
+    enablePushButton.addEventListener("click", enablePush);
 
     // =============================================================
     // H. Startup — decide which gate to show, then show it.
