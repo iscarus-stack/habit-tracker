@@ -191,8 +191,6 @@
       border-radius: 10px;
     }
 
-    #emptyMessage { text-align: center; color: #808aa3; padding: 40px 0; }
-
     #habitList { list-style: none; }  /* no bullet dots */
 
     .habit-row {
@@ -243,23 +241,114 @@
     .stat-chip .num { font-size: 18px; font-weight: 700; color: #4f6df5; }
     .stat-chip .lbl { font-size: 11px; color: #808aa3; margin-top: 2px; }
 
-    /* The two little view tabs (a prelude to the bottom bar) */
-    .view-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
-    .view-tab {
-      flex: 1;
-      padding: 10px;
-      font-size: 14px;
-      color: #5b6377;
+    /* ---------- The bottom tab bar: the redesign's signature ---------- */
+    .tab-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      display: flex;
       background: white;
-      border: 2px solid #d7dce8;
-      border-radius: 10px;
-      cursor: pointer;
+      border-top: 1px solid #e2e6f0;
+      padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+      z-index: 10;
     }
-    .view-tab.on {
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: none;
+      font-size: 20px;
+      line-height: 1.1;
+      color: #a0a8bd;
+      cursor: pointer;
+      padding: 6px 0;
+      border-radius: 10px;
+    }
+    .tab-btn span { display: block; font-size: 11px; }
+    .tab-btn.on { color: #4f6df5; }
+    #appScreen { padding-bottom: 96px; }      /* room for the bar */
+
+    /* The floating + button */
+    .fab {
+      position: fixed;
+      right: 20px;
+      bottom: 88px;
+      width: 56px;
+      height: 56px;
+      font-size: 28px;
       color: white;
       background: #4f6df5;
-      border-color: #4f6df5;
+      border: none;
+      border-radius: 50%;
+      box-shadow: 0 6px 16px rgba(79, 109, 245, 0.4);
+      cursor: pointer;
+      z-index: 11;
     }
+
+    .view-head { color: #5b6377; margin-bottom: 12px; font-weight: 600; }
+    .empty-line { text-align: center; color: #808aa3; padding: 32px 0; }
+
+    /* Category group headers in the Habits view */
+    .cat-header {
+      list-style: none;
+      font-size: 12px;
+      font-weight: 700;
+      color: #808aa3;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 18px 0 6px 4px;
+    }
+
+    /* The habit's color dot */
+    .habit-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: #4f6df5;             /* JS sets the real color */
+    }
+    .habit-sched { font-size: 11px; color: #a0a8bd; }
+
+    /* Color swatches in the new-habit form */
+    .swatches { display: flex; gap: 8px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+    .swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      cursor: pointer;
+    }
+    .swatch.on { border-color: #1c2333; }
+
+    /* Cards in the Stats view */
+    .stat-card {
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+    }
+    .stat-row1 { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .stat-line { font-size: 12px; color: #5b6377; margin-top: 6px; }
+    .stat-bar-outer {
+      height: 8px;
+      background: #eef1f6;
+      border-radius: 4px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .stat-bar-inner { height: 100%; background: #4f6df5; border-radius: 4px; }
+
+    /* Text inputs inside the card (new-habit form fields) */
+    .settings-card input {
+      width: 100%;
+      margin-top: 10px;
+      padding: 12px;
+      font-size: 16px;
+      border: 2px solid #d7dce8;
+      border-radius: 10px;
+      outline: none;
+    }
+    .settings-card input:focus { border-color: #4f6df5; }
 
     /* ---------- The month calendar ---------- */
     .cal-head {
@@ -461,25 +550,20 @@
     <!-- Three little live counters: habits, today's progress, best streak -->
     <div id="statsBar" class="statsbar"></div>
 
-    <!-- The two views, switched by the tabs below -->
-    <div id="viewTabs" class="view-tabs">
-      <button id="listTabButton" class="view-tab on" type="button">📋 Habits</button>
-      <button id="calendarTabButton" class="view-tab" type="button">📅 Calendar</button>
+    <!-- A transient warning strip (cloud trouble, gentle reminders) -->
+    <div id="statusBar" class="statusbar hidden"></div>
+
+    <!-- VIEW: Today — only what's due today, ready to tick -->
+    <div id="todayView">
+      <p id="todayHead" class="view-head"></p>
+      <p id="todayEmpty" class="empty-line hidden">Nothing due today — enjoy your day! 🎉</p>
+      <ul id="todayList"></ul>
     </div>
 
-    <div id="listView">
-      <form id="addHabitForm">
-        <input id="newHabitInput" placeholder="e.g. Read 10 pages" maxlength="40">
-        <button type="submit">Add</button>
-      </form>
-
-      <!-- Appears only when a save to the cloud fails -->
-      <div id="statusBar" class="statusbar hidden"></div>
-
-      <p id="emptyMessage" class="hidden">
-        No habits yet — add your first one above!
-      </p>
-
+    <!-- VIEW: Habits — the full catalog, grouped by category -->
+    <div id="habitsView" class="hidden">
+      <p class="view-head">All habits</p>
+      <p id="habitsEmpty" class="empty-line hidden">No habits yet — tap the ＋ button to add your first.</p>
       <ul id="habitList"></ul>
     </div>
 
@@ -493,6 +577,59 @@
       <div id="calGrid" class="cal-grid"></div>
       <p class="cal-hint">a green dot = at least one habit completed that day</p>
     </div>
+
+    <!-- VIEW: Stats — the numbers behind the effort -->
+    <div id="statsViewTab" class="hidden">
+      <p class="view-head">Your numbers</p>
+      <div id="statsSummary" class="statsbar"></div>
+      <div id="statsList"></div>
+    </div>
+
+    <!-- The new-habit form (opened by the ＋ button) -->
+    <div id="newHabitView" class="hidden">
+      <div class="settings-card">
+        <h2>＋ New habit</h2>
+        <input id="newHabitName" placeholder="e.g. Read 10 pages" maxlength="40">
+
+        <p class="settings-lbl">Category</p>
+        <input id="newHabitCategory" placeholder="General" maxlength="24">
+
+        <p class="settings-lbl">How often?</p>
+        <select id="newHabitSchedule">
+          <option value="daily">Every day</option>
+          <option value="weekly">Weekly…</option>
+          <option value="monthly">Monthly…</option>
+        </select>
+        <select id="newHabitWeekday" class="hidden">
+          <option value="0">Every Sunday</option>
+          <option value="1">Every Monday</option>
+          <option value="2">Every Tuesday</option>
+          <option value="3">Every Wednesday</option>
+          <option value="4">Every Thursday</option>
+          <option value="5">Every Friday</option>
+          <option value="6">Every Saturday</option>
+        </select>
+        <select id="newHabitMonthDay" class="hidden"></select>
+
+        <p class="settings-lbl">A time of day (optional)</p>
+        <select id="newHabitTime"></select>
+
+        <p class="settings-lbl">Color</p>
+        <div id="newHabitColors" class="swatches"></div>
+
+        <button id="createHabitButton" class="big-button" type="button">Create habit</button>
+        <button id="cancelHabitButton" class="secondary-button" type="button">Cancel</button>
+      </div>
+    </div>
+
+    <!-- The bottom tab bar and the floating + button -->
+    <div id="tabBar" class="tab-bar">
+      <button id="todayTab" class="tab-btn on" type="button">📋<span>Today</span></button>
+      <button id="habitsTab" class="tab-btn" type="button">🗂<span>Habits</span></button>
+      <button id="calendarTab" class="tab-btn" type="button">📅<span>Calendar</span></button>
+      <button id="statsTab" class="tab-btn" type="button">📊<span>Stats</span></button>
+    </div>
+    <button id="fabButton" class="fab" type="button">＋</button>
 
     <!-- ⚙ Settings: the daily reminder lives here (local tier for
          now; the Edge Function build will reuse this setting) -->
@@ -576,16 +713,34 @@
     const logoutButton  = document.getElementById("logoutButton");
     const todayLabel    = document.getElementById("todayLabel");
     const userLine      = document.getElementById("userLine");
-    const addForm       = document.getElementById("addHabitForm");
-    const newHabitInput = document.getElementById("newHabitInput");
-    const emptyMsg      = document.getElementById("emptyMessage");
     const statsBar      = document.getElementById("statsBar");
     const statusBar     = document.getElementById("statusBar");
+    const todayView     = document.getElementById("todayView");
+    const todayList     = document.getElementById("todayList");
+    const todayHead     = document.getElementById("todayHead");
+    const todayEmpty    = document.getElementById("todayEmpty");
+    const habitsView    = document.getElementById("habitsView");
+    const habitsEmpty   = document.getElementById("habitsEmpty");
     const habitList     = document.getElementById("habitList");
-    const listView      = document.getElementById("listView");
     const calendarView  = document.getElementById("calendarView");
-    const listTabButton      = document.getElementById("listTabButton");
-    const calendarTabButton  = document.getElementById("calendarTabButton");
+    const statsTabView  = document.getElementById("statsViewTab");
+    const statsSummary  = document.getElementById("statsSummary");
+    const statsList     = document.getElementById("statsList");
+    const todayTab      = document.getElementById("todayTab");
+    const habitsTab     = document.getElementById("habitsTab");
+    const calendarTab   = document.getElementById("calendarTab");
+    const statsTab      = document.getElementById("statsTab");
+    const fabButton     = document.getElementById("fabButton");
+    const newHabitView  = document.getElementById("newHabitView");
+    const newHabitName     = document.getElementById("newHabitName");
+    const newHabitCategory = document.getElementById("newHabitCategory");
+    const newHabitSchedule = document.getElementById("newHabitSchedule");
+    const newHabitWeekday = document.getElementById("newHabitWeekday");
+    const newHabitMonthDay = document.getElementById("newHabitMonthDay");
+    const newHabitTime   = document.getElementById("newHabitTime");
+    const newHabitColors = document.getElementById("newHabitColors");
+    const createHabitButton  = document.getElementById("createHabitButton");
+    const cancelHabitButton  = document.getElementById("cancelHabitButton");
     const calPrevButton = document.getElementById("calPrevButton");
     const calNextButton = document.getElementById("calNextButton");
     const calTitle      = document.getElementById("calTitle");
@@ -684,8 +839,15 @@
 
       // Create a habit, remember it, and return it so the UI can
       // put it in its own working list too.
-      addHabit(name) {
-        const habit = { name: name, days: {} };
+      addHabit(info) {
+        const habit = {
+          name: info.name,
+          days: {},
+          category: info.category,
+          schedule: info.schedule,
+          time_of_day: info.time_of_day,
+          color: info.color,
+        };
         appData.habits.push(habit);
         saveData();
         return habit;
@@ -801,20 +963,27 @@
         //  first." The database checks your login before answering.
         const { data, error } = await db
           .from("habits")
-          .select("id, name, days")
+          .select("id, name, days, category, schedule, time_of_day, color")
           .order("id");
         if (error) throw error;
         return data;
       },
 
-      async addHabit(name) {
+      async addHabit(info) {
         // "Insert a new row for me." The database stamps the row
         // with my user id automatically; it hands the finished row
         // (with its new id) back so the UI can keep track of it.
         const { data, error } = await db
           .from("habits")
-          .insert({ name: name, days: {} })
-          .select("id, name, days")
+          .insert({
+            name: info.name,
+            days: {},
+            category: info.category,
+            schedule: info.schedule,
+            time_of_day: info.time_of_day,
+            color: info.color,
+          })
+          .select("id, name, days, category, schedule, time_of_day, color")
           .single();
         if (error) throw error;
         return data;
@@ -974,28 +1143,129 @@
       showScreen(appScreen);
       todayLabel.textContent = niceToday();
       hideStatus();
-      showView("list");                     // always open on the habit list
-      renderHabits();
-      newHabitInput.focus();
+      showView("today");                    // always open on Today
+      renderAll();
       checkReminder();                      // in case it's already past reminder time
     }
 
-    addForm.addEventListener("submit", async (event) => {
-      event.preventDefault();               // stop the browser reloading the page
-      const name = newHabitInput.value.trim();
-      if (name === "") return;
-      newHabitInput.value = "";
+    // ---- The ＋ button and the new-habit form ----
+
+    // The palette every habit can wear. Stored as names ("blue"),
+    // drawn as their hex colors.
+    const PALETTE = {
+      blue:   "#4f6df5",
+      green:  "#2fbf71",
+      teal:   "#14a3a3",
+      orange: "#f59e0b",
+      red:    "#e05252",
+      pink:   "#ec4899",
+      purple: "#8b5cf6",
+      slate:  "#64748b",
+    };
+
+    // Build the swatches, the optional-time dropdown, and the
+    // day-of-month options once, at startup.
+    (function buildNewHabitForm() {
+      for (const [name, hex] of Object.entries(PALETTE)) {
+        const swatch = document.createElement("button");
+        swatch.type = "button";
+        swatch.className = "swatch" + (name === "blue" ? " on" : "");
+        swatch.style.background = hex;
+        swatch.title = name;               // the name is what we store
+        swatch.addEventListener("click", () => {
+          newHabitColors.querySelectorAll(".swatch").forEach((s) => s.classList.remove("on"));
+          swatch.classList.add("on");
+        });
+        newHabitColors.append(swatch);
+      }
+
+      const noTime = document.createElement("option");
+      noTime.value = "";
+      noTime.textContent = "— no specific time —";
+      newHabitTime.append(noTime);
+      for (let minutes = 6 * 60; minutes <= 23 * 60 + 30; minutes += 30) {
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        const opt = document.createElement("option");
+        opt.value = String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+        opt.textContent = new Date(2026, 0, 1, h, m).toLocaleTimeString(undefined, {
+          hour: "numeric", minute: "2-digit"
+        });
+        newHabitTime.append(opt);
+      }
+
+      for (let d = 1; d <= 31; d++) {
+        const opt = document.createElement("option");
+        opt.value = String(d);
+        opt.textContent = "On day " + d + " of each month";
+        newHabitMonthDay.append(opt);
+      }
+    })();
+
+    function showNewHabit(show) {
+      const showing = show === true;
+      newHabitView.classList.toggle("hidden", !showing);
+      fabButton.classList.toggle("hidden", showing);
+      if (showing) {
+        todayView.classList.add("hidden");
+        habitsView.classList.add("hidden");
+        calendarView.classList.add("hidden");
+        statsTabView.classList.add("hidden");
+        newHabitName.value = "";
+        newHabitCategory.value = "";
+        newHabitSchedule.value = "daily";
+        newHabitWeekday.classList.add("hidden");
+        newHabitMonthDay.classList.add("hidden");
+        newHabitTime.value = "";
+        newHabitColors.querySelectorAll(".swatch").forEach((s) => s.classList.remove("on"));
+        newHabitColors.querySelector(".swatch").classList.add("on");
+        newHabitName.focus();
+      } else {
+        showView(currentView);
+      }
+    }
+
+    fabButton.addEventListener("click", () => showNewHabit(true));
+    cancelHabitButton.addEventListener("click", () => showNewHabit(false));
+
+    // When "How often?" changes, reveal the right follow-up picker.
+    newHabitSchedule.addEventListener("change", () => {
+      newHabitWeekday.classList.toggle("hidden", newHabitSchedule.value !== "weekly");
+      newHabitMonthDay.classList.toggle("hidden", newHabitSchedule.value !== "monthly");
+    });
+
+    createHabitButton.addEventListener("click", async () => {
+      const name = newHabitName.value.trim();
+      if (name === "") {
+        newHabitName.focus();
+        return;
+      }
+
+      const schedule =
+        newHabitSchedule.value === "daily"   ? "daily" :
+        newHabitSchedule.value === "weekly" ? "weekly:" + newHabitWeekday.value :
+        "monthly:" + newHabitMonthDay.value;
+
+      const swatch = newHabitColors.querySelector(".swatch.on");
+      const info = {
+        name: name,
+        category: newHabitCategory.value.trim() || "General",
+        schedule: schedule,
+        time_of_day: newHabitTime.value || null,
+        color: swatch ? swatch.title : "blue",
+      };
 
       try {
-        const habit = await engine.addHabit(name);
+        const habit = await engine.addHabit(info);
         habits.push(habit);
       } catch (err) {
-        newHabitInput.value = name;         // don't lose what was typed
         showStatus("⚠️ Couldn't save that habit — check your connection and try again.");
         return;
       }
       hideStatus();
-      renderHabits();
+      showNewHabit(false);
+      renderAll();
+      showView("today");                    // land where the new habit lives
     });
 
     // Tick or untick today. The screen updates instantly, then we
@@ -1005,90 +1275,179 @@
       const wasDone = habit.days[key] === true;
       if (wasDone) delete habit.days[key];
       else habit.days[key] = true;
-      renderHabits();
+      renderAll();
 
       try {
         await engine.setDays(habit);
       } catch (err) {
         if (wasDone) habit.days[key] = true;   // put it back...
         else delete habit.days[key];           // ...exactly as it was
-        renderHabits();
+        renderAll();
         showStatus("⚠️ Couldn't save that change — check your connection and try again.");
       }
     }
 
-    // Rebuild the visible list from our working copy.
-    // (unchanged from Step 1, except the two async handlers above)
-    function renderHabits() {
-      habitList.innerHTML = "";            // wipe the old list
-      emptyMsg.classList.toggle("hidden", habits.length > 0);
+    // =============================================================
+    // The renderers. One shared row-builder draws a habit anywhere;
+    // each view fills its own container from the working list.
+    // =============================================================
 
-      for (const habit of habits) {
-        const doneToday = habit.days[todayKey()] === true;
+    function colorOf(habit) {
+      return PALETTE[habit.color] || PALETTE.blue;
+    }
 
-        const row = document.createElement("li");
-        row.className = "habit-row" + (doneToday ? " done" : "");
+    function scheduleLabel(habit) {
+      const s = habit.schedule || "daily";
+      if (s === "daily") return "every day";
+      if (s.indexOf("weekly:") === 0) {
+        const names = ["Sunday", "Monday", "Tuesday", "Wednesday",
+                       "Thursday", "Friday", "Saturday"];
+        return "every " + names[Number(s.slice(7))];
+      }
+      if (s.indexOf("monthly:") === 0) return "day " + s.slice(8) + " of each month";
+      return "every day";
+    }
 
-        // The row's left side: name on top, a week of dots below.
-        const left = document.createElement("div");
-        left.className = "habit-left";
+    // Is this habit on today's plate? Daily ones always are;
+    // weekly and monthly ones only on their chosen day.
+    function isDueToday(habit) {
+      const s = habit.schedule || "daily";
+      if (s === "daily") return true;
+      if (s.indexOf("weekly:") === 0) return new Date().getDay() === Number(s.slice(7));
+      if (s.indexOf("monthly:") === 0) return new Date().getDate() === Number(s.slice(8));
+      return true;
+    }
 
-        const nameBox = document.createElement("span");
-        nameBox.className = "habit-name";
-        nameBox.textContent = habit.name;
-        left.append(nameBox);
+    // One habit row, drawn the same everywhere: the colored dot,
+    // the name, the week at a glance — the HabitNow look.
+    function buildHabitRow(habit, withSchedule) {
+      const doneToday = habit.days[todayKey()] === true;
 
-        // A week at a glance: seven dots, oldest to newest, today last.
-        const dotsBox = document.createElement("span");
-        dotsBox.className = "week-dots";
-        for (let back = 6; back >= 0; back--) {
-          const day = new Date();
-          day.setDate(day.getDate() - back);
-          const key = dayKey(day);
-          const wasDone = habit.days[key] === true;
-          const dot = document.createElement("span");
-          dot.className = "week-dot" + (wasDone ? " done" : "") + (back === 0 ? " today" : "");
-          dot.title = day.toLocaleDateString(undefined, {
-            weekday: "short", month: "numeric", day: "numeric"
-          }) + (wasDone ? " — done" : "");
-          dotsBox.append(dot);
-        }
-        left.append(dotsBox);
+      const row = document.createElement("li");
+      row.className = "habit-row" + (doneToday ? " done" : "");
 
-        const streakBox = document.createElement("span");
-        streakBox.className = "streak";
-        const streak = getStreak(habit);
-        streakBox.textContent = streak > 0
-          ? "🔥 " + streak + "-day streak"
-          : "no streak yet";
+      const left = document.createElement("div");
+      left.className = "habit-left";
 
-        const doneButton = document.createElement("button");
-        doneButton.className = "done-button";
-        doneButton.textContent = doneToday ? "✓ Done today" : "Mark done";
-        doneButton.addEventListener("click", () => toggleToday(habit));
+      const colorDot = document.createElement("span");
+      colorDot.className = "habit-dot";
+      colorDot.style.background = colorOf(habit);
+      left.append(colorDot);
 
-        const deleteButton = document.createElement("button");
-        deleteButton.className = "delete-button";
-        deleteButton.textContent = "✕";
-        deleteButton.title = "Delete this habit";
-        deleteButton.addEventListener("click", async () => {
-          const sure = window.confirm('Delete "' + habit.name + '" and its history?');
-          if (!sure) return;
-          try {
-            await engine.removeHabit(habit);
-          } catch (err) {
-            showStatus("⚠️ Couldn't delete that habit — check your connection and try again.");
-            return;
-          }
-          habits = habits.filter((h) => h !== habit);
-          hideStatus();
-          renderHabits();
-        });
+      const nameBox = document.createElement("span");
+      nameBox.className = "habit-name";
+      nameBox.textContent = habit.name;
+      left.append(nameBox);
 
-        row.append(left, streakBox, doneButton, deleteButton);
-        habitList.append(row);
+      // A week at a glance: seven dots, oldest to newest, today last.
+      const dotsBox = document.createElement("span");
+      dotsBox.className = "week-dots";
+      for (let back = 6; back >= 0; back--) {
+        const day = new Date();
+        day.setDate(day.getDate() - back);
+        const key = dayKey(day);
+        const wasDone = habit.days[key] === true;
+        const dayDot = document.createElement("span");
+        dayDot.className = "week-dot" + (wasDone ? " done" : "") + (back === 0 ? " today" : "");
+        dayDot.title = day.toLocaleDateString(undefined, {
+          weekday: "short", month: "numeric", day: "numeric"
+        }) + (wasDone ? " — done" : "");
+        dotsBox.append(dayDot);
+      }
+      left.append(dotsBox);
+
+      if (withSchedule) {
+        const sched = document.createElement("span");
+        sched.className = "habit-sched";
+        sched.textContent = scheduleLabel(habit) +
+          (habit.time_of_day ? " · " + habit.time_of_day : "");
+        left.append(sched);
       }
 
+      const streakBox = document.createElement("span");
+      streakBox.className = "streak";
+      const streak = getStreak(habit);
+      streakBox.textContent = streak > 0
+        ? "🔥 " + streak + "-day streak"
+        : "no streak yet";
+
+      const doneButton = document.createElement("button");
+      doneButton.className = "done-button";
+      doneButton.textContent = doneToday ? "✓ Done today" : "Mark done";
+      doneButton.addEventListener("click", () => toggleToday(habit));
+
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "delete-button";
+      deleteButton.textContent = "✕";
+      deleteButton.title = "Delete this habit";
+      deleteButton.addEventListener("click", async () => {
+        const sure = window.confirm('Delete "' + habit.name + '" and its history?');
+        if (!sure) return;
+        try {
+          await engine.removeHabit(habit);
+        } catch (err) {
+          showStatus("⚠️ Couldn't delete that habit — check your connection and try again.");
+          return;
+        }
+        habits = habits.filter((h) => h !== habit);
+        hideStatus();
+        renderAll();
+      });
+
+      row.append(left, streakBox, doneButton, deleteButton);
+      return row;
+    }
+
+    // Today: only what's due today, ready to tick.
+    function renderToday() {
+      const due = habits.filter(isDueToday);
+      const done = due.filter((h) => h.days[todayKey()] === true).length;
+      todayHead.textContent = habits.length === 0
+        ? "Today"
+        : done + " of " + due.length + " done today";
+
+      todayList.innerHTML = "";
+      if (habits.length === 0) {
+        todayEmpty.textContent = "No habits yet — tap the ＋ button to add your first.";
+        todayEmpty.classList.remove("hidden");
+        return;
+      }
+      if (due.length === 0) {
+        todayEmpty.textContent = "Nothing due today — enjoy your day! 🎉";
+        todayEmpty.classList.remove("hidden");
+        return;
+      }
+      todayEmpty.classList.add("hidden");
+      for (const habit of due) todayList.append(buildHabitRow(habit, false));
+    }
+
+    // Habits: the full catalog, grouped by category.
+    function renderHabits() {
+      habitList.innerHTML = "";
+      habitsEmpty.classList.toggle("hidden", habits.length > 0);
+      if (habits.length === 0) return;
+
+      const groups = new Map();
+      for (const habit of habits) {
+        const cat = habit.category || "General";
+        if (!groups.has(cat)) groups.set(cat, []);
+        groups.get(cat).push(habit);
+      }
+      for (const cat of Array.from(groups.keys()).sort()) {
+        const header = document.createElement("li");
+        header.className = "cat-header";
+        header.textContent = cat;
+        habitList.append(header);
+        for (const habit of groups.get(cat)) {
+          habitList.append(buildHabitRow(habit, true));
+        }
+      }
+    }
+
+    // Whatever changed, refresh both lists and the top chips.
+    function renderAll() {
+      renderToday();
+      renderHabits();
       renderStats();
     }
 
@@ -1127,24 +1486,117 @@
     // J. The two views: habit list and month calendar — a small
     //    preview of the redesign's future bottom tab bar.
     // =============================================================
-    let currentView = "list";                // which view is active
+    let currentView = "today";               // which view is active
     let calMonth = new Date();
     calMonth.setDate(1);                     // park on the 1st of the current month
 
     function showView(which) {
       currentView = which;
       settingsView.classList.add("hidden");
-      const showList = which === "list";
-      listView.classList.toggle("hidden", !showList);
-      calendarView.classList.toggle("hidden", showList);
-      listTabButton.classList.toggle("on", showList);
-      calendarTabButton.classList.toggle("on", !showList);
-      if (showList) renderHabits();          // keep both views fresh on arrival
-      else renderCalendar();
+      newHabitView.classList.add("hidden");
+      todayView.classList.toggle("hidden", which !== "today");
+      habitsView.classList.toggle("hidden", which !== "habits");
+      calendarView.classList.toggle("hidden", which !== "calendar");
+      statsTabView.classList.toggle("hidden", which !== "stats");
+      todayTab.classList.toggle("on", which === "today");
+      habitsTab.classList.toggle("on", which === "habits");
+      calendarTab.classList.toggle("on", which === "calendar");
+      statsTab.classList.toggle("on", which === "stats");
+      if (which === "calendar") renderCalendar();
+      if (which === "stats") renderStatsTab();
     }
 
-    listTabButton.addEventListener("click", () => showView("list"));
-    calendarTabButton.addEventListener("click", () => showView("calendar"));
+    todayTab.addEventListener("click", () => showView("today"));
+    habitsTab.addEventListener("click", () => showView("habits"));
+    calendarTab.addEventListener("click", () => showView("calendar"));
+    statsTab.addEventListener("click", () => showView("stats"));
+
+    // The Stats tab: the numbers behind the effort.
+    function renderStatsTab() {
+      statsSummary.innerHTML = "";
+      statsList.innerHTML = "";
+
+      let totalTicks = 0;
+      let bestEver = 0;
+      for (const habit of habits) {
+        totalTicks = totalTicks + Object.keys(habit.days).length;
+        const longest = longestStreak(habit);
+        if (longest > bestEver) bestEver = longest;
+      }
+
+      const chips = [
+        { num: String(habits.length), lbl: "habits" },
+        { num: String(totalTicks), lbl: "total ticks all-time" },
+        { num: bestEver + (bestEver === 1 ? " day" : " days"), lbl: "longest streak ever 🔥" },
+      ];
+      for (const c of chips) {
+        const chip = document.createElement("div");
+        chip.className = "stat-chip";
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = c.num;
+        const lbl = document.createElement("div");
+        lbl.className = "lbl";
+        lbl.textContent = c.lbl;
+        chip.append(num, lbl);
+        statsSummary.append(chip);
+      }
+
+      for (const habit of habits) {
+        const card = document.createElement("div");
+        card.className = "stat-card";
+
+        const row1 = document.createElement("div");
+        row1.className = "stat-row1";
+        const dot = document.createElement("span");
+        dot.className = "habit-dot";
+        dot.style.background = colorOf(habit);
+        const nameBox = document.createElement("span");
+        nameBox.textContent = habit.name;
+        row1.append(dot, nameBox);
+
+        // Ticks in the last 30 days -> a completion bar.
+        let recent = 0;
+        for (let back = 29; back >= 0; back--) {
+          const day = new Date();
+          day.setDate(day.getDate() - back);
+          if (habit.days[dayKey(day)] === true) recent = recent + 1;
+        }
+        const pct = Math.round((recent / 30) * 100);
+
+        const line = document.createElement("div");
+        line.className = "stat-line";
+        line.textContent = pct + "% of the last 30 days · streak " +
+          getStreak(habit) + " · all-time " + Object.keys(habit.days).length + " ticks";
+
+        const outer = document.createElement("div");
+        outer.className = "stat-bar-outer";
+        const inner = document.createElement("div");
+        inner.className = "stat-bar-inner";
+        inner.style.width = pct + "%";
+        outer.append(inner);
+
+        card.append(row1, line, outer);
+        statsList.append(card);
+      }
+    }
+
+    // Walk a habit's whole history and find its longest run of
+    // consecutive days ever.
+    function longestStreak(habit) {
+      const keys = Object.keys(habit.days).filter((k) => habit.days[k] === true).sort();
+      let best = 0;
+      let run = 0;
+      let prev = null;
+      for (const k of keys) {
+        const d = new Date(k + "T00:00:00");
+        if (prev && Math.round((d - prev) / 86400000) === 1) run = run + 1;
+        else run = 1;
+        if (run > best) best = run;
+        prev = d;
+      }
+      return best;
+    }
     calPrevButton.addEventListener("click", () => {
       calMonth.setMonth(calMonth.getMonth() - 1);
       renderCalendar();
@@ -1205,10 +1657,12 @@
     function showSettings(show) {
       const showing = show === true;
       settingsView.classList.toggle("hidden", !showing);
-      viewTabs.classList.toggle("hidden", showing);
+      fabButton.classList.toggle("hidden", showing);
       if (showing) {
-        listView.classList.add("hidden");
+        todayView.classList.add("hidden");
+        habitsView.classList.add("hidden");
         calendarView.classList.add("hidden");
+        statsTabView.classList.add("hidden");
         if (reminder.time) reminderTimeSelect.value = reminder.time;
         settingsMessage.textContent = "";
       } else {

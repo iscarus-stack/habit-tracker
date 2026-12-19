@@ -75,3 +75,10 @@ create policy "push: owners delete" on public.push_subscriptions
   for delete using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
+
+-- The server's own role (used by the Edge Function when the
+-- scheduler wakes it). Without these, the function gets
+-- "permission denied" — grants come before RLS, even for the
+-- service role.
+grant select on public.user_settings to service_role;
+grant select, delete on public.push_subscriptions to service_role;

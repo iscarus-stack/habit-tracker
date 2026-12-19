@@ -33,20 +33,25 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
 
 ## Backlog — priority order (do ONE per working session)
 
-1. **HabitNow-inspired redesign** — bottom tabs (Today / Habits /
-   Calendar / Stats), per-habit colors + week-of-dots rows,
-   categories, weekly/monthly habits, habit schedule/time fields.
-   Mostly surface work (HTML + CSS); one small database addition
-   (same SQL Editor pattern as before). Absorbs the old "weekly
-   insights" idea as the Stats tab. Spec: DESIGN-BRIEF.md (draft v0
-   written — finalize with answers to its five open questions).
-2. **Daily reminder notifications** — closed-app delivery via a
-   Supabase Edge Function + web push + a daily schedule.
-   **Local tier shipped Dec 18:** the ⚙ Settings screen (reminder
-   time, once-per-day nudges while the app is open or installed and
-   running, graceful fallback to an in-app banner) plus dormant
-   `push` handlers in sw.js — the Edge Function session reuses the
-   saved setting and needs no client changes.
+1. **HabitNow-inspired redesign — ✅ COMPLETE (Dec 18–19).**
+   Bottom tab bar (Today / Habits / Calendar / Stats), the
+   floating ＋ button, categories with grouped catalog, per-habit
+   colors, daily/weekly/monthly schedules with an optional time,
+   Today's due-filtering, and the Stats tab (totals, longest
+   streak ever, 30-day completion bars). Database columns came
+   from the Dec 19 upgrade migration. Sliced-in early pieces
+   (week-of-dots, chips, calendar view) shipped Dec 18.
+2. **Daily reminder notifications — ✅ COMPLETE (Dec 19).**
+   Closed-app push, end to end: ⚙ Settings (reminder time, cloud-
+   synced), 🔔 per-device registration, VAPID keys generated
+   locally on Windows, the `send-habit-reminders` Edge Function
+   (deployed from the dashboard editor), and a pg_cron scheduler
+   firing every 15 minutes. Buzz confirmed on two devices.
+   Hard-won lessons worth remembering: function names must match
+   to the letter (the dashboard invents defaults — always paste
+   the name); database grants are needed even for the service
+   role; page-level notifications don't work on Android — go
+   through the service worker.
 3. **Google Calendar integration — both directions.** Outbound:
    the app pushes schedule and notes to YOUR Google calendar.
    Inbound: your Google Calendar events display inside the app's

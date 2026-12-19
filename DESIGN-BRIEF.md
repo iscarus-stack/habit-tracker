@@ -5,12 +5,12 @@
 > your phone via DEVLOG.md, with Gemini's help, or at the resume
 > session. Everything else is decided.
 >
-> **Early delivery, Dec 18:** three pieces shipped ahead of the full
-> redesign — the week-of-dots rows, the three stats chips
-> (habits / done today / best streak), and the month Calendar view
-> with green-dot days and ‹ › month browsing (with Habits/Calendar
-> view tabs). Bottom tabs, categories, weekly/monthly habits, and
-> the full Stats tab remain the build sessions.
+> **Status, Dec 19: BUILT.** The full redesign shipped: bottom
+> tab bar, categories, per-habit colors, daily/weekly/monthly
+> schedules with optional times, Today's due-filtering, and the
+> Stats tab. The open questions below were settled with their
+> defaults (light theme, week-of-dots, categories, standalone
+> build session) — revisit any of them by asking for a change.
 
 ## What we're building
 
