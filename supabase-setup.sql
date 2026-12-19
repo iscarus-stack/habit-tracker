@@ -1,10 +1,12 @@
 -- ============================================================
---  HABIT TRACKER — one-time database setup for Supabase
+--  HABIT TRACKER — database setup for Supabase
 --
 --  WHAT TO DO WITH THIS FILE:
 --    In your Supabase project, open  SQL Editor  (left sidebar),
 --    click  New query , paste ALL of this in, press  Run .
---  You only ever do this ONCE. Green "Success" = you're done.
+--
+--  SAFE TO RUN AGAIN at any time: if you already ran it, running
+--  it again simply replaces everything cleanly. Expect "Success".
 --
 --  WHAT IT DOES, IN PLAIN ENGLISH:
 --    1. Creates one table called "habits" — think of it as a
@@ -28,24 +30,36 @@ create table if not exists public.habits (
   user_id     uuid not null default auth.uid(),
   name        text not null,
   days        jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at  timestamptz not null default now()
 );
 
 alter table public.habits enable row level security;
 
+-- (re-running is safe: old rules are dropped before new ones land)
+
+drop policy if exists "owners may read their habits" on public.habits;
 create policy "owners may read their habits"
   on public.habits for select
   using (auth.uid() = user_id);
 
+drop policy if exists "owners may add their habits" on public.habits;
 create policy "owners may add their habits"
   on public.habits for insert
   with check (auth.uid() = user_id);
 
+drop policy if exists "owners may update their habits" on public.habits;
 create policy "owners may update their habits"
   on public.habits for update
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
+drop policy if exists "owners may delete their habits" on public.habits;
 create policy "owners may delete their habits"
   on public.habits for delete
   using (auth.uid() = user_id);
+
+-- 3. Hand out the "knock on the door" permissions to signed-in
+--    users. Newer Supabase projects don't always do this
+--    automatically for tables created via SQL. RLS still decides
+--    what anyone can actually see or change.
+grant select, insert, update, delete on public.habits to authenticated;

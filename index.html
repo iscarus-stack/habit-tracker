@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4f6df5">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <title>My Habit Tracker</title>
 
   <!-- The Supabase library: a free, ready-made "talk to the cloud"
@@ -879,6 +882,18 @@
         showScreen(lockScreen);
         pinInput.focus();
       }
+    }
+
+    // =============================================================
+    // I. App installation (the PWA machinery)
+    // =============================================================
+    // Registering the service worker (sw.js) is what lets phones
+    // treat this website as a real, installable app with its own
+    // icon and full-screen window. Service workers only work when
+    // the app is served over https — like on GitHub Pages — so we
+    // quietly skip it when the file is opened straight from disk.
+    if (location.protocol === "https:") {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
     }
 
     startApp();

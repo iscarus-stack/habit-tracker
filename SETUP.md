@@ -190,6 +190,32 @@ password reset.)
 
 ---
 
+## Phase 7 — Install it as a real phone app (~2 min)
+
+Your app is a PWA (Progressive Web App): phones can install it like
+a native app, with its own icon and a full-screen window.
+
+1. Make sure the newest files are in the GitHub repo —
+   `manifest.json`, `sw.js`, and the three `icon-*.png` files must
+   be there. Easiest: drag the whole folder in again and commit
+   (same as Phase 4); GitHub adds the new files and updates the
+   changed ones.
+2. Open `https://YOUR-USERNAME.github.io/habit-tracker/` on your
+   phone.
+3. **Android (Chrome/Opera):** tap the browser menu (⋮) →
+   **Install app** (or **Add to Home screen**) → confirm. A
+   checkmark icon appears on your home screen like any other app.
+4. **iPhone (Safari):** tap the **Share** button → scroll down →
+   **Add to Home Screen**.
+5. Launch it from the home screen — full-screen, no browser bars.
+
+If **Install app** doesn't appear right after uploading, give
+GitHub Pages a minute to redeploy, then refresh the page once.
+(If it still doesn't appear, make sure `manifest.json` and `sw.js`
+really are in the repo — they're the two files phones look for.)
+
+---
+
 ## Troubleshooting
 
 - **"Wrong email or password"** — retype slowly; passwords need 6+
