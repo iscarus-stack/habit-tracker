@@ -4,6 +4,11 @@
 > Confirm or override the five open questions at the bottom — from
 > your phone via DEVLOG.md, with Gemini's help, or at the resume
 > session. Everything else is decided.
+>
+> **Early delivery, Dec 18:** two pieces shipped ahead of the full
+> redesign — the week-of-dots rows and the three stats chips
+> (habits / done today / best streak). Bottom tabs, categories, the
+> calendar view, and the full Stats tab remain the build sessions.
 
 ## What we're building
 

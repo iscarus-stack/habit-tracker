@@ -210,6 +210,39 @@
 
     .habit-name { font-size: 16px; font-weight: 600; }
 
+    /* Name on top, week-dots below */
+    .habit-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    /* One tiny circle per day for the last week — filled = done.
+       The HabitNow-style "week at a glance". */
+    .week-dots { display: flex; gap: 5px; }
+    .week-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #e2e6f0;
+    }
+    .week-dot.done { background: #2fbf71; }
+    .week-dot.today { box-shadow: 0 0 0 2px rgba(79, 109, 245, 0.35); }
+
+    /* The three live counters under the header */
+    .statsbar { display: flex; gap: 8px; margin-bottom: 20px; }
+    .stat-chip {
+      flex: 1;
+      text-align: center;
+      background: white;
+      border-radius: 10px;
+      padding: 10px 6px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+    }
+    .stat-chip .num { font-size: 18px; font-weight: 700; color: #4f6df5; }
+    .stat-chip .lbl { font-size: 11px; color: #808aa3; margin-top: 2px; }
+
     .streak {
       flex: 1;                        /* eats spare space, pushing buttons right */
       text-align: right;
@@ -314,6 +347,9 @@
       <p id="userLine"></p>
     </header>
 
+    <!-- Three little live counters: habits, today's progress, best streak -->
+    <div id="statsBar" class="statsbar"></div>
+
     <form id="addHabitForm">
       <input id="newHabitInput" placeholder="e.g. Read 10 pages" maxlength="40">
       <button type="submit">Add</button>
@@ -382,6 +418,7 @@
     const addForm       = document.getElementById("addHabitForm");
     const newHabitInput = document.getElementById("newHabitInput");
     const emptyMsg      = document.getElementById("emptyMessage");
+    const statsBar      = document.getElementById("statsBar");
     const statusBar     = document.getElementById("statusBar");
     const habitList     = document.getElementById("habitList");
 
@@ -803,9 +840,31 @@
         const row = document.createElement("li");
         row.className = "habit-row" + (doneToday ? " done" : "");
 
+        // The row's left side: name on top, a week of dots below.
+        const left = document.createElement("div");
+        left.className = "habit-left";
+
         const nameBox = document.createElement("span");
         nameBox.className = "habit-name";
         nameBox.textContent = habit.name;
+        left.append(nameBox);
+
+        // A week at a glance: seven dots, oldest to newest, today last.
+        const dotsBox = document.createElement("span");
+        dotsBox.className = "week-dots";
+        for (let back = 6; back >= 0; back--) {
+          const day = new Date();
+          day.setDate(day.getDate() - back);
+          const key = dayKey(day);
+          const wasDone = habit.days[key] === true;
+          const dot = document.createElement("span");
+          dot.className = "week-dot" + (wasDone ? " done" : "") + (back === 0 ? " today" : "");
+          dot.title = day.toLocaleDateString(undefined, {
+            weekday: "short", month: "numeric", day: "numeric"
+          }) + (wasDone ? " — done" : "");
+          dotsBox.append(dot);
+        }
+        left.append(dotsBox);
 
         const streakBox = document.createElement("span");
         streakBox.className = "streak";
@@ -837,8 +896,41 @@
           renderHabits();
         });
 
-        row.append(nameBox, streakBox, doneButton, deleteButton);
+        row.append(left, streakBox, doneButton, deleteButton);
         habitList.append(row);
+      }
+
+      renderStats();
+    }
+
+    // The three counters above the Add box. Recomputed from the
+    // working list every time the screen re-renders.
+    function renderStats() {
+      statsBar.innerHTML = "";
+      statsBar.classList.toggle("hidden", habits.length === 0);
+
+      const doneToday = habits.filter((h) => h.days[todayKey()] === true).length;
+      let best = 0;
+      for (const h of habits) {
+        const s = getStreak(h);
+        if (s > best) best = s;
+      }
+      const chips = [
+        { num: String(habits.length), lbl: "habits" },
+        { num: doneToday + "/" + habits.length, lbl: "done today" },
+        { num: best + (best === 1 ? " day" : " days"), lbl: "best streak 🔥" },
+      ];
+      for (const c of chips) {
+        const chip = document.createElement("div");
+        chip.className = "stat-chip";
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = c.num;
+        const lbl = document.createElement("div");
+        lbl.className = "lbl";
+        lbl.textContent = c.lbl;
+        chip.append(num, lbl);
+        statsBar.append(chip);
       }
     }
 
