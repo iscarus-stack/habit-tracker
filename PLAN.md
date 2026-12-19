@@ -6,7 +6,7 @@
 > re-explaining the project — that one habit is the biggest credit
 > saver there is.
 
-## Current status (updated 2026-12-18)
+## Current status (updated 2026-12-19)
 
 - **App is LIVE:** https://iscarus-stack.github.io/habit-tracker/
 - **Cloud mode works:** Supabase email+password login, `habits` table,
@@ -20,6 +20,11 @@
 - **Guides:** `SETUP.md` = full setup walkthrough. `README.md` = repo intro.
 - **Schedule:** `habit-tracker-schedule.ics` = the project calendar
   (imported to Google Calendar; personal file — no need to upload).
+- **Calendar sync (outbound):** code is built and offline-tested
+  (`edge-function-google-calendar.js` + `calendar-sync-setup.sql` +
+  the Google Calendar card in ⚙ Settings). It goes live once the
+  owner does the one-time Google Cloud + Supabase setup in
+  `CALENDAR-SYNC-GUIDE.md` (Parts A–D) and commits the new files.
 
 ## Architecture in one paragraph
 
@@ -60,8 +65,18 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
    in an Edge Function (secret-keeping lesson #3). Design call:
    scheduled habits as real events vs one tidy daily summary note.
    **Tier-1 shipped Dec 19:** one-tap "📅 Add to Google Calendar"
-   links on habits with a time — zero setup, no OAuth. The full
-   automatic sync is the remaining piece.
+   links on habits with a time — zero setup, no OAuth. **Outbound
+   automatic sync built Dec 19** (awaiting the owner's one-time setup
+   + live check — see `CALENDAR-SYNC-GUIDE.md`): Edge Function
+   `google-calendar` runs the OAuth handshake (secrets in the
+   dashboard, refresh token in a server-only table, one-time state
+   ticket, own login check because "Verify JWT" is off), and keeps
+   one recurring 30-minute event per timed habit in step with the app
+   (create / update / delete, 404 = recreated, `invalid_grant` =
+   Reconnect). The scope (`calendar.events`) is already the one
+   inbound will reuse. Lesson: Google External/Testing apps expire
+   their refresh token after ~7 days — Reconnect is one tap and
+   never duplicates events.
 4. **Optional daily-PIN privacy overlay — ✅ COMPLETE (Dec 19).**
    The day-one wish, built as the full-circle brick: a per-device
    4-digit PIN asked once per day in cloud mode, layered over the

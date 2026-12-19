@@ -442,6 +442,22 @@
     }
     #settingsMessage { min-height: 20px; margin-top: 10px; color: #2e9e6b; }
 
+    /* The Google Calendar corner of ⚙ Settings */
+    .calendar-status {
+      font-size: 13px;
+      color: #5b6377;
+      text-align: left;
+      margin-top: 4px;
+    }
+    .calendar-msg {
+      min-height: 18px;
+      margin-top: 8px;
+      font-size: 13px;
+      color: #2e9e6b;
+      text-align: left;
+    }
+    .calendar-msg.err { color: #c0392b; }
+
     .streak {
       flex: 1;                        /* eats spare space, pushing buttons right */
       text-align: right;
@@ -617,7 +633,7 @@
     <!-- The new-habit form (opened by the ＋ button) -->
     <div id="newHabitView" class="hidden">
       <div class="settings-card">
-        <h2>＋ New habit</h2>
+        <h2 id="newHabitTitle">＋ New habit</h2>
         <input id="newHabitName" placeholder="e.g. Read 10 pages" maxlength="40">
 
         <p class="settings-lbl">Category</p>
@@ -675,6 +691,9 @@
         <p id="pushStatus"></p>
 
         <p id="settingsMessage"></p>
+
+        <p class="settings-lbl">Google Calendar — habits with a time become real events</p>
+        <div id="calendarSection"></div>
 
         <p class="settings-lbl">Privacy lock — this device asks for a PIN once a day</p>
         <div id="pinLockSection"></div>
@@ -792,6 +811,7 @@
     const enablePushButton   = document.getElementById("enablePushButton");
     const pushStatus         = document.getElementById("pushStatus");
     const pinLockSection     = document.getElementById("pinLockSection");
+    const calendarSection    = document.getElementById("calendarSection");
 
     // The four-plus screens. Exactly one is visible at any moment.
     const screens = [loadingScreen, authScreen, newPasswordView, lockScreen, appScreen];
@@ -894,6 +914,18 @@
       // The UI already flipped habit.days before calling us;
       // the local engine just needs to write the notebook again.
       setDays() {
+        saveData();
+      },
+
+      updateHabit(habit, info) {
+        // Description changes; the tick history stays untouched.
+        Object.assign(habit, {
+          name: info.name,
+          category: info.category,
+          schedule: info.schedule,
+          time_of_day: info.time_of_day,
+          color: info.color,
+        });
         saveData();
       },
 
@@ -1072,6 +1104,28 @@
           .update({ days: habit.days })
           .eq("id", habit.id);                // "the row whose id matches"
         if (error) throw error;
+      },
+
+      async updateHabit(habit, info) {
+        // "Change this habit's description — leave its history alone."
+        const { error } = await db
+          .from("habits")
+          .update({
+            name: info.name,
+            category: info.category,
+            schedule: info.schedule,
+            time_of_day: info.time_of_day,
+            color: info.color,
+          })
+          .eq("id", habit.id);
+        if (error) throw error;
+        Object.assign(habit, {
+          name: info.name,
+          category: info.category,
+          schedule: info.schedule,
+          time_of_day: info.time_of_day,
+          color: info.color,
+        });
       },
 
       async removeHabit(habit) {
@@ -1264,6 +1318,10 @@
       showView("today");                    // always open on Today
       renderAll();
       checkReminder();                      // in case it's already past reminder time
+
+      // Cloud mode: settle Google Calendar (first sync after
+      // connecting, or a quiet catch-up) without blocking the screen.
+      if (cloudOn) initCalendar().catch(() => {});
     }
 
     // ---- The ＋ button and the new-habit form ----
@@ -1320,11 +1378,17 @@
       }
     })();
 
+    // The form serves two masters: creating (null) and editing.
+    let editingHabit = null;
+
     function showNewHabit(show) {
       const showing = show === true;
       newHabitView.classList.toggle("hidden", !showing);
       fabButton.classList.toggle("hidden", showing);
       if (showing) {
+        editingHabit = null;                  // creating, not editing
+        document.getElementById("newHabitTitle").textContent = "＋ New habit";
+        createHabitButton.textContent = "Create habit";
         todayView.classList.add("hidden");
         habitsView.classList.add("hidden");
         calendarView.classList.add("hidden");
@@ -1341,6 +1405,47 @@
       } else {
         showView(currentView);
       }
+    }
+
+    // Open the same form, but pre-filled from an existing habit.
+    // The tick history is never touched — only the description.
+    function startEditHabit(habit) {
+      editingHabit = habit;
+      todayView.classList.add("hidden");
+      habitsView.classList.add("hidden");
+      calendarView.classList.add("hidden");
+      statsTabView.classList.add("hidden");
+      newHabitView.classList.remove("hidden");
+      fabButton.classList.add("hidden");
+      document.getElementById("newHabitTitle").textContent = "✎ Edit habit";
+      createHabitButton.textContent = "Save changes";
+
+      newHabitName.value = habit.name;
+      newHabitCategory.value = habit.category || "General";
+
+      const s = habit.schedule || "daily";
+      if (s === "daily") {
+        newHabitSchedule.value = "daily";
+        newHabitWeekday.classList.add("hidden");
+        newHabitMonthDay.classList.add("hidden");
+      } else if (s.indexOf("weekly:") === 0) {
+        newHabitSchedule.value = "weekly";
+        newHabitWeekday.classList.remove("hidden");
+        newHabitMonthDay.classList.add("hidden");
+        newHabitWeekday.value = s.slice(7);
+      } else {
+        newHabitSchedule.value = "monthly";
+        newHabitMonthDay.classList.remove("hidden");
+        newHabitWeekday.classList.add("hidden");
+        newHabitMonthDay.value = s.slice(8);
+      }
+
+      newHabitTime.value = habit.time_of_day || "";
+      newHabitColors.querySelectorAll(".swatch").forEach((x) => x.classList.remove("on"));
+      const swatch = Array.from(newHabitColors.querySelectorAll(".swatch"))
+        .find((x) => x.title === (habit.color || "blue"));
+      if (swatch) swatch.classList.add("on");
+      newHabitName.focus();
     }
 
     fabButton.addEventListener("click", () => showNewHabit(true));
@@ -1373,6 +1478,26 @@
         color: swatch ? swatch.title : "blue",
       };
 
+      // --- Editing an existing habit: description changes,
+      //     tick history stays exactly where it is. ---
+      if (editingHabit) {
+        try {
+          await engine.updateHabit(editingHabit, info);
+        } catch (err) {
+          showStatus("⚠️ Couldn't save that change — check your connection and try again.");
+          return;
+        }
+        editingHabit = null;
+        hideStatus();
+        newHabitView.classList.add("hidden");
+        fabButton.classList.remove("hidden");
+        renderAll();
+        showView(currentView);
+        syncCalendarQuietly();              // keep the Google event in step
+        return;
+      }
+
+      // --- Creating a brand-new habit. ---
       try {
         const habit = await engine.addHabit(info);
         habits.push(habit);
@@ -1384,6 +1509,7 @@
       showNewHabit(false);
       renderAll();
       showView("today");                    // land where the new habit lives
+      syncCalendarQuietly();                // add its Google event if it has a time
     });
 
     // Tick or untick today. The screen updates instantly, then we
@@ -1510,7 +1636,16 @@
         habits = habits.filter((h) => h !== habit);
         hideStatus();
         renderAll();
+        syncCalendarQuietly();              // remove its Google event too
       });
+
+      // The ✎ edit button — same form, pre-filled, history kept.
+      const editButton = document.createElement("button");
+      editButton.type = "button";
+      editButton.className = "row-icon";
+      editButton.textContent = "✎";
+      editButton.title = "Edit this habit";
+      editButton.addEventListener("click", () => startEditHabit(habit));
 
       // A one-tap "add to Google Calendar" for habits that have a
       // time. Opens Google's event form, pre-filled — no account
@@ -1539,9 +1674,9 @@
             "&details=" + encodeURIComponent("Tracked in My Habit Tracker");
           window.open(url, "_blank");
         });
-        row.append(left, streakBox, doneButton, calButton, deleteButton);
+        row.append(left, streakBox, doneButton, calButton, editButton, deleteButton);
       } else {
-        row.append(left, streakBox, doneButton, deleteButton);
+        row.append(left, streakBox, doneButton, editButton, deleteButton);
       }
       return row;
     }
@@ -1846,6 +1981,17 @@
         if (reminder.time) reminderTimeSelect.value = reminder.time;
         settingsMessage.textContent = "";
         renderPinLockSection();
+
+        // The Google Calendar corner: draw what we know right away,
+        // then ask the server for fresh status in the background.
+        calendarNote = "";
+        calendarNoteError = false;
+        renderCalendarSection();
+        if (cloudOn && db) {
+          refreshCalendarStatus().then(() => {
+            if (!settingsView.classList.contains("hidden")) renderCalendarSection();
+          });
+        }
       } else {
         showView(currentView);
       }
@@ -2202,6 +2348,312 @@
       digitsOnly(pin2);
       pinLockSection.append(pin1, pin2, msg, save, cancel);
       pin1.focus();
+    }
+
+    // =============================================================
+    // N. Google Calendar sync (outbound) — habits that have a time
+    //    become REAL recurring events in the owner's Google
+    //    Calendar (30 minutes long, in the habit's color).
+    //
+    //    The app never holds Google's keys. A Supabase Edge
+    //    Function called "google-calendar" does the secret work:
+    //    it runs the "allow access" handshake, keeps Google's
+    //    refresh token in a server-only table, and writes events.
+    //    This section is just the friendly face in ⚙ Settings.
+    //
+    //    What happens when:
+    //      · Connect tapped  -> off to Google's consent screen,
+    //        back to the app at ?calendar=connected, first sync.
+    //      · Habit added / edited / deleted -> quiet sync.
+    //      · App opened -> quiet catch-up sync.
+    //      · "Sync now" tapped -> sync with a little report.
+    // =============================================================
+    let calendarStatus = {
+      available: false,        // did the sync service answer at all?
+      configured: false,       // are Google's keys set on the server?
+      connected: false,        // is a Google account linked?
+      email: "",               // which Google account
+      needs_reconnect: false,  // did Google stop accepting our key?
+      setup_needed: false,     // are the database tables missing?
+    };
+    let calendarNote = "";       // the small line under the buttons
+    let calendarNoteError = false;
+    let calendarBusy = false;    // a connect / sync / disconnect click is running
+    let calendarSyncing = null;  // the sync currently in flight, if any
+
+    // One doorway to the Edge Function. Turns every kind of
+    // failure into a plain-English Error we can show.
+    async function callCalendar(payload) {
+      const { data, error } = await db.functions.invoke("google-calendar", { body: payload });
+      if (error) {
+        let msg = "Couldn't reach Google Calendar sync.";
+        try {
+          const body = await error.context.json();
+          if (body && body.message) msg = body.message;
+        } catch (e) {}
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    function calendarStatusLine() {
+      if (!cloudOn) return "Google Calendar sync needs your cloud account — sign in first.";
+      if (!calendarStatus.available) return "Not switched on yet — the one-time setup is in CALENDAR-SYNC-GUIDE.md.";
+      if (calendarStatus.setup_needed) return "⚠️ One step left: run calendar-sync-setup.sql in Supabase's SQL editor.";
+      if (!calendarStatus.configured) return "Not set up on the server yet — add the Google keys in Supabase (CALENDAR-SYNC-GUIDE.md, Part B).";
+      if (calendarStatus.connected && calendarStatus.needs_reconnect) return "⚠️ Your Google connection expired — tap Reconnect below (one tap renews it).";
+      if (calendarStatus.connected) {
+        return "✅ Connected" + (calendarStatus.email ? " as " + calendarStatus.email : "") +
+          " — habits with a time sync automatically as recurring events.";
+      }
+      return "Not connected yet. Connect once, and every habit with a time appears in Google Calendar.";
+    }
+
+    function setCalendarNote(text, isError) {
+      calendarNote = text || "";
+      calendarNoteError = !!isError;
+      renderCalendarSection();
+    }
+
+    // Draw the Google Calendar corner of ⚙ Settings from the
+    // current state. Called whenever Settings opens or state moves.
+    function renderCalendarSection() {
+      calendarSection.innerHTML = "";
+
+      const status = document.createElement("p");
+      status.className = "calendar-status";
+      status.textContent = calendarStatusLine();
+      calendarSection.append(status);
+
+      if (cloudOn && calendarStatus.available && !calendarStatus.setup_needed) {
+        if (calendarStatus.connected && !calendarStatus.needs_reconnect) {
+          const syncButton = document.createElement("button");
+          syncButton.type = "button";
+          syncButton.className = "secondary-button";
+          syncButton.textContent = "🔄 Sync now";
+          syncButton.addEventListener("click", () => syncCalendarNow());
+
+          const offButton = document.createElement("button");
+          offButton.type = "button";
+          offButton.className = "secondary-button";
+          offButton.textContent = "Disconnect Google Calendar";
+          offButton.addEventListener("click", () => disconnectCalendar());
+
+          calendarSection.append(syncButton, offButton);
+        } else {
+          const connectButton = document.createElement("button");
+          connectButton.type = "button";
+          connectButton.className = "secondary-button";
+          connectButton.textContent = calendarStatus.needs_reconnect
+            ? "🔗 Reconnect Google Calendar"
+            : "🔗 Connect Google Calendar";
+          connectButton.addEventListener("click", () => connectCalendar());
+          calendarSection.append(connectButton);
+        }
+      }
+
+      if (calendarNote) {
+        const note = document.createElement("p");
+        note.className = "calendar-msg" + (calendarNoteError ? " err" : "");
+        note.textContent = calendarNote;
+        calendarSection.append(note);
+      }
+
+      if (cloudOn) {
+        const finePrint = document.createElement("p");
+        finePrint.className = "settings-note";
+        finePrint.textContent =
+          "Only habits with a time of day become events. Each one is a recurring event " +
+          "(30 minutes, in the habit's color). Edit the habit in the app and its event " +
+          "updates; delete the habit or remove its time and the event is removed.";
+        calendarSection.append(finePrint);
+      }
+    }
+
+    // Ask the server where things stand (connected? which account?).
+    async function refreshCalendarStatus() {
+      if (!cloudOn || !db) return;
+      try {
+        const res = await callCalendar({ action: "status" });
+        calendarStatus.available = true;
+        if (!res || res.ok === false) return;
+        calendarStatus.configured = !!res.configured;
+        calendarStatus.connected = !!res.connected;
+        calendarStatus.email = res.email || "";
+        calendarStatus.needs_reconnect = !!res.needs_reconnect;
+        calendarStatus.setup_needed = !!res.setup_needed;
+      } catch (err) {
+        // Function not deployed yet (or offline): stay calm and quiet.
+        calendarStatus.available = false;
+      }
+    }
+
+    // Step 1 of connecting: ask the function for Google's consent
+    // address, then send the browser there.
+    async function connectCalendar() {
+      if (calendarBusy) return;
+      calendarBusy = true;
+      setCalendarNote("Opening Google…", false);
+      try {
+        const res = await callCalendar({ action: "connect-url" });
+        if (res && res.ok && res.url) {
+          window.location.href = res.url;     // off to Google's "allow access" screen
+          return;
+        }
+        if (res && res.setup_needed) calendarStatus.setup_needed = true;
+        setCalendarNote((res && res.message) || "Couldn't start the Google connection.", true);
+      } catch (err) {
+        setCalendarNote(err.message || "Couldn't start the Google connection.", true);
+      } finally {
+        calendarBusy = false;
+      }
+    }
+
+    // Ask the function to bring Google Calendar in line with the
+    // habits. Safe to call often; only one run happens at a time.
+    function syncCalendar() {
+      if (!cloudOn || !db || !calendarStatus.connected) return Promise.resolve(null);
+      if (calendarSyncing) return calendarSyncing;
+
+      calendarSyncing = (async () => {
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        try {
+          const res = await callCalendar({ action: "sync", timezone: timezone });
+          if (res && res.ok) {
+            calendarStatus.needs_reconnect = false;
+            if (res.email) calendarStatus.email = res.email;
+            const total = res.total || 0;
+            const parts = [];
+            if (res.created) parts.push(res.created + " added");
+            if (res.updated) parts.push(res.updated + " updated");
+            if (res.removed) parts.push(res.removed + " removed");
+            let text;
+            if (parts.length) {
+              text = "✅ Google Calendar synced: " + parts.join(", ") + ".";
+              if (res.failed) {
+                text += " ⚠️ " + res.failed + " couldn't sync" + (res.detail ? " — " + res.detail : ".");
+              }
+            } else if (res.failed) {
+              text = "⚠️ " + res.failed + " timed habit" + (res.failed === 1 ? "" : "s") +
+                " couldn't sync" + (res.detail ? " — " + res.detail : ".");
+            } else {
+              text = "✅ Google Calendar is up to date (" + total + " timed habit" + (total === 1 ? "" : "s") + ").";
+            }
+            return { ok: !res.failed, text: text, res: res };
+          }
+          if (res && res.needs_reconnect) calendarStatus.needs_reconnect = true;
+          if (res && res.not_connected) calendarStatus.connected = false;
+          if (res && res.setup_needed) calendarStatus.setup_needed = true;
+          return { ok: false, text: "⚠️ " + ((res && res.message) || "Sync didn't finish — try again."), res: res };
+        } catch (err) {
+          return { ok: false, text: "⚠️ " + (err.message || "Couldn't reach Google Calendar sync.") };
+        } finally {
+          calendarSyncing = null;
+        }
+      })();
+      return calendarSyncing;
+    }
+
+    // The "🔄 Sync now" button: sync, then report in Settings.
+    async function syncCalendarNow() {
+      if (calendarBusy) return;
+      calendarBusy = true;
+      setCalendarNote("Syncing with Google Calendar…", false);
+      const result = await syncCalendar();
+      calendarBusy = false;
+      renderCalendarSection();
+      setCalendarNote(result ? result.text : "Nothing to sync yet.", !(result && result.ok));
+    }
+
+    // Background sync after a habit changes (or when the app opens).
+    // Never blocks the screen; only speaks up if something's wrong
+    // or if ⚙ Settings is the view currently on screen.
+    function syncCalendarQuietly() {
+      if (!cloudOn || !db || !calendarStatus.connected || calendarStatus.needs_reconnect) return;
+      syncCalendar().then((result) => {
+        if (!result) return;
+        const settingsOpen = !settingsView.classList.contains("hidden");
+        if (result.ok) {
+          if (settingsOpen) setCalendarNote(result.text, false);
+        } else {
+          showStatus(result.text);
+          if (settingsOpen) setCalendarNote(result.text, true);
+        }
+      }).catch(() => {});
+    }
+
+    // Forget the connection. Events already in Google Calendar stay
+    // put (they belong to the owner); the function also tells Google
+    // to revoke its key.
+    async function disconnectCalendar() {
+      if (calendarBusy) return;
+      const sure = window.confirm(
+        "Disconnect Google Calendar?\n\n" +
+        "Syncing stops. Events already in Google Calendar stay there, and you can delete them there any time."
+      );
+      if (!sure) return;
+      calendarBusy = true;
+      setCalendarNote("Disconnecting…", false);
+      try {
+        const res = await callCalendar({ action: "disconnect" });
+        if (!res || !res.ok) {
+          setCalendarNote((res && res.message) || "Couldn't disconnect — try again.", true);
+          return;
+        }
+        calendarStatus.connected = false;
+        calendarStatus.email = "";
+        calendarStatus.needs_reconnect = false;
+        setCalendarNote(res.message || "Disconnected.", false);
+      } catch (err) {
+        setCalendarNote(err.message || "Couldn't disconnect — try again.", true);
+      } finally {
+        calendarBusy = false;
+      }
+    }
+
+    // Runs when the app opens (cloud mode). It notices when the
+    // browser has just come back from Google's "allow access"
+    // screen (?calendar=connected / ?calendar=error&reason=...),
+    // refreshes the status, and quietly catches up.
+    async function initCalendar() {
+      if (!cloudOn || !db) return;
+
+      const params = new URLSearchParams(location.search);
+      const cameBack = params.get("calendar");
+      const reason = params.get("reason") || "";
+      if (cameBack) {
+        // Tidy the address bar so a refresh doesn't replay the note.
+        params.delete("calendar");
+        params.delete("reason");
+        const rest = params.toString();
+        history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+      }
+
+      await refreshCalendarStatus();
+
+      if (cameBack === "connected") {
+        if (calendarStatus.connected) {
+          showStatus("✅ Google Calendar connected — syncing your timed habits…");
+          const result = await syncCalendar();
+          if (result) showStatus(result.text);
+        } else {
+          showStatus("⚠️ Google Calendar didn't finish connecting — open ⚙ Settings and tap Connect again.");
+        }
+      } else if (cameBack === "error") {
+        const why =
+          reason === "cancelled" ? "You cancelled the Google permission screen." :
+          reason === "expired" ? "That Connect link expired — tap Connect Google Calendar again." :
+          reason === "no_refresh_token" ? "Google didn't send a long-lived key — tap Connect again." :
+          calendarStatus.setup_needed ? "The calendar database tables are missing — run calendar-sync-setup.sql in Supabase." :
+          !calendarStatus.configured ? "The Google keys aren't in Supabase yet (CALENDAR-SYNC-GUIDE.md, Part B)." :
+          "Please try again from ⚙ Settings (detail: " + (reason || "unknown") + ").";
+        showStatus("⚠️ Google Calendar wasn't connected. " + why);
+      } else if (calendarStatus.connected && !calendarStatus.needs_reconnect) {
+        // Every normal app open: a quiet catch-up sync behind the scenes.
+        syncCalendarQuietly();
+      }
+
+      if (!settingsView.classList.contains("hidden")) renderCalendarSection();
     }
 
     // =============================================================
