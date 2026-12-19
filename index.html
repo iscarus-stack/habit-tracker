@@ -474,6 +474,17 @@
       cursor: pointer;
     }
     .delete-button:hover { color: #e05252; }
+
+    /* Small quiet icon button (the 📅 add-to-calendar link) */
+    .row-icon {
+      padding: 8px 10px;
+      font-size: 15px;
+      border: none;
+      background: none;
+      color: #b0b8cc;
+      cursor: pointer;
+    }
+    .row-icon:hover { color: #4f6df5; }
   </style>
 </head>
 
@@ -510,6 +521,24 @@
 
       <button id="signInButton" class="big-button">Sign in</button>
       <button id="signUpButton" class="secondary-button">Create a new account</button>
+
+      <button id="forgotPasswordButton" class="link-button" type="button">Forgot password?</button>
+    </div>
+  </div>
+
+  <!-- SCREEN A2: set a new password, reached by clicking the
+       link in the password-reset email. -->
+  <div id="newPasswordView" class="screen hidden">
+    <div class="gate-card">
+      <h1>🔑 Habit Tracker</h1>
+      <p>Set a new password for your account</p>
+
+      <input id="newPasswordInput" type="password" placeholder="your new password"
+             autocomplete="new-password">
+
+      <p id="newPasswordMessage"></p>
+
+      <button id="newPasswordButton" class="big-button">Save new password</button>
     </div>
   </div>
 
@@ -646,6 +675,9 @@
         <p id="pushStatus"></p>
 
         <p id="settingsMessage"></p>
+
+        <p class="settings-lbl">Privacy lock — this device asks for a PIN once a day</p>
+        <div id="pinLockSection"></div>
         <p class="settings-note">
           Two layers: the in-app banner works while the app is open.
           "Enable on this device" registers this phone for the real
@@ -700,6 +732,11 @@
     const authMessage   = document.getElementById("authMessage");
     const signInButton  = document.getElementById("signInButton");
     const signUpButton  = document.getElementById("signUpButton");
+    const forgotPasswordButton = document.getElementById("forgotPasswordButton");
+    const newPasswordView   = document.getElementById("newPasswordView");
+    const newPasswordInput  = document.getElementById("newPasswordInput");
+    const newPasswordButton = document.getElementById("newPasswordButton");
+    const newPasswordMessage = document.getElementById("newPasswordMessage");
     const lockScreen    = document.getElementById("lockScreen");
     const lockCard      = document.getElementById("lockCard");
     const lockTitle     = document.getElementById("lockTitle");
@@ -754,9 +791,10 @@
     const settingsDoneButton = document.getElementById("settingsDoneButton");
     const enablePushButton   = document.getElementById("enablePushButton");
     const pushStatus         = document.getElementById("pushStatus");
+    const pinLockSection     = document.getElementById("pinLockSection");
 
-    // The four screens. Exactly one is visible at any moment.
-    const screens = [loadingScreen, authScreen, lockScreen, appScreen];
+    // The four-plus screens. Exactly one is visible at any moment.
+    const screens = [loadingScreen, authScreen, newPasswordView, lockScreen, appScreen];
 
     function showScreen(one) {
       for (const s of screens) s.classList.add("hidden");
@@ -894,7 +932,30 @@
     lockButton.addEventListener("click", async () => {
       const pin = pinInput.value;
 
-      // --- First visit: create a PIN ---
+      // --- CLOUD MODE + privacy lock: this device's daily gate.
+      //     Your account login remains the real lock; this PIN is
+      //     the privacy screen you asked for on day one.
+      if (cloudOn) {
+        if (!pinLock) {                       // lock turned off meanwhile
+          await enterApp();
+          return;
+        }
+        if (pin === pinLock.pin) {
+          pinLock.lastUnlocked = todayKey();  // asked once per day
+          savePinLock();
+          await enterApp();
+        } else {
+          lockMessage.textContent = "Wrong PIN — try again.";
+          pinInput.value = "";
+          pinInput.focus();
+          lockCard.classList.remove("shake");
+          void lockCard.offsetWidth;          // trick that restarts a CSS animation
+          lockCard.classList.add("shake");
+        }
+        return;
+      }
+
+      // --- OFFLINE MODE: first visit creates the PIN ---
       if (appData.pin === null) {
         if (pin.length !== 4) {
           lockMessage.textContent = "A PIN is exactly 4 digits.";
@@ -910,7 +971,7 @@
         return;
       }
 
-      // --- Every other visit: check the PIN ---
+      // --- OFFLINE MODE: every other visit checks the PIN ---
       if (pin === appData.pin) {
         await enterApp();
       } else {
@@ -931,6 +992,21 @@
     });
 
     forgotButton.addEventListener("click", () => {
+      // In cloud mode, the PIN is only a privacy screen — forgetting
+      // it simply turns the screen off. Your account login still
+      // protects everything.
+      if (cloudOn) {
+        const sure = window.confirm(
+          "Forgot your privacy PIN? The privacy lock for THIS device will turn off.\n\n" +
+          "Your account login still protects your data. You can re-enable the lock in Settings."
+        );
+        if (sure) {
+          pinLock = null;
+          savePinLock();
+          location.reload();
+        }
+        return;
+      }
       const sure = window.confirm(
         "This will erase your PIN and every habit saved on THIS device, and start the app fresh.\n\n" +
         "Are you sure?"
@@ -1109,6 +1185,48 @@
       location.reload();    // come back as a signed-out visitor
     });
 
+    // ---- Forgot password: send the reset email ----
+    forgotPasswordButton.addEventListener("click", async () => {
+      const email = authEmail.value.trim().toLowerCase();
+      if (!email.includes("@")) {
+        authMessage.textContent = "Type your email above first.";
+        return;
+      }
+      authMessage.textContent = "Sending…";
+      const { error } = await db.auth.resetPasswordForEmail(email);
+      if (error) {
+        authMessage.textContent = friendlyAuthError(error);
+        return;
+      }
+      authMessage.textContent =
+        "Reset email sent! Open it, click the link, then set your new password here.";
+    });
+
+    // ---- Arriving back from that email: show the new-password
+    //      card instead of the usual entry. ----
+    function showNewPasswordForm() {
+      showScreen(newPasswordView);
+      newPasswordInput.value = "";
+      newPasswordMessage.textContent = "";
+      newPasswordInput.focus();
+    }
+
+    newPasswordButton.addEventListener("click", async () => {
+      const pw = newPasswordInput.value;
+      if (pw.length < 6) {
+        newPasswordMessage.textContent = "Passwords need at least 6 characters.";
+        return;
+      }
+      newPasswordMessage.textContent = "Saving…";
+      const { error } = await db.auth.updateUser({ password: pw });
+      if (error) {
+        newPasswordMessage.textContent = friendlyAuthError(error);
+        return;
+      }
+      newPasswordMessage.textContent = "Password updated! Taking you in…";
+      await enterApp();
+    });
+
     // =============================================================
     // G. Entering the app (any engine) and the habit UI itself
     // =============================================================
@@ -1138,7 +1256,7 @@
       // Small housekeeping depending on which engine is plugged in.
       userLine.textContent = cloudOn ? "signed in as " + signedInEmail : "";
       logoutButton.classList.toggle("hidden", !cloudOn);
-      lockNowButton.classList.toggle("hidden", cloudOn);
+      lockNowButton.classList.toggle("hidden", cloudOn && !pinLock);
 
       showScreen(appScreen);
       todayLabel.textContent = niceToday();
@@ -1394,7 +1512,37 @@
         renderAll();
       });
 
-      row.append(left, streakBox, doneButton, deleteButton);
+      // A one-tap "add to Google Calendar" for habits that have a
+      // time. Opens Google's event form, pre-filled — no account
+      // setup, no OAuth. (The full automatic sync stays item 3.)
+      if (withSchedule && habit.time_of_day) {
+        const calButton = document.createElement("button");
+        calButton.type = "button";
+        calButton.className = "row-icon";
+        calButton.textContent = "📅";
+        calButton.title = "Add today's session to Google Calendar";
+        calButton.addEventListener("click", () => {
+          const parts = habit.time_of_day.split(":").map(Number);
+          const start = new Date();
+          start.setHours(parts[0], parts[1], 0, 0);
+          const end = new Date(start.getTime() + 30 * 60000);
+          const stamp = (d) =>
+            String(d.getFullYear()) +
+            String(d.getMonth() + 1).padStart(2, "0") +
+            String(d.getDate()).padStart(2, "0") +
+            "T" + String(d.getHours()).padStart(2, "0") +
+            String(d.getMinutes()).padStart(2, "0") + "00";
+          const url =
+            "https://calendar.google.com/calendar/render?action=TEMPLATE" +
+            "&text=" + encodeURIComponent(habit.name) +
+            "&dates=" + stamp(start) + "/" + stamp(end) +
+            "&details=" + encodeURIComponent("Tracked in My Habit Tracker");
+          window.open(url, "_blank");
+        });
+        row.append(left, streakBox, doneButton, calButton, deleteButton);
+      } else {
+        row.append(left, streakBox, doneButton, deleteButton);
+      }
       return row;
     }
 
@@ -1542,6 +1690,38 @@
         statsSummary.append(chip);
       }
 
+      // A first sprout of the adaptive dream: which weekday
+      // carries you? Counted over the last 90 days of ticks.
+      const weekdayCount = [0, 0, 0, 0, 0, 0, 0];
+      const nowZeroed = new Date();
+      nowZeroed.setHours(0, 0, 0, 0);
+      for (const habit of habits) {
+        for (const k of Object.keys(habit.days)) {
+          if (habit.days[k] !== true) continue;
+          const d = new Date(k + "T00:00:00");
+          const back = Math.round((nowZeroed - d) / 86400000);
+          if (back >= 0 && back < 90) weekdayCount[d.getDay()]++;
+        }
+      }
+      const dayNames = ["Sundays", "Mondays", "Tuesdays", "Wednesdays",
+                        "Thursdays", "Fridays", "Saturdays"];
+      let bestDay = -1;
+      let bestCount = 0;
+      let counted = 0;
+      for (let i = 0; i < 7; i++) {
+        counted = counted + weekdayCount[i];
+        if (weekdayCount[i] > bestCount) {
+          bestCount = weekdayCount[i];
+          bestDay = i;
+        }
+      }
+      const insight = document.createElement("p");
+      insight.className = "cal-hint";
+      insight.textContent = counted === 0
+        ? "Tick a few habits and insights will grow here."
+        : "Over the last 90 days you've been most consistent on " + dayNames[bestDay] + ".";
+      statsList.append(insight);
+
       for (const habit of habits) {
         const card = document.createElement("div");
         card.className = "stat-card";
@@ -1665,6 +1845,7 @@
         statsTabView.classList.add("hidden");
         if (reminder.time) reminderTimeSelect.value = reminder.time;
         settingsMessage.textContent = "";
+        renderPinLockSection();
       } else {
         showView(currentView);
       }
@@ -1904,6 +2085,126 @@
     enablePushButton.addEventListener("click", enablePush);
 
     // =============================================================
+    // M. Privacy lock — the day-one wish, grown up: a PIN gate
+    //    for THIS device, asked once per day, layered over the
+    //    real login. (A privacy screen, not bank security — the
+    //    account password remains the true lock.)
+    // =============================================================
+    const PINLOCK_KEY = "habitTrackerPinLock";
+
+    function loadPinLock() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PINLOCK_KEY));
+        if (saved && typeof saved.pin === "string") return saved;
+      } catch (err) {}
+      return null;
+    }
+
+    let pinLock = loadPinLock();
+
+    function savePinLock() {
+      if (pinLock) localStorage.setItem(PINLOCK_KEY, JSON.stringify(pinLock));
+      else localStorage.removeItem(PINLOCK_KEY);
+    }
+
+    function pinLockNeededToday() {
+      return cloudOn && !!pinLock && pinLock.lastUnlocked !== todayKey();
+    }
+
+    // Draw the on/off/form area inside Settings.
+    function renderPinLockSection(mode) {
+      pinLockSection.innerHTML = "";
+
+      if (!cloudOn) {
+        const note = document.createElement("p");
+        note.className = "settings-note";
+        note.textContent = "Offline mode already has its own PIN — this lock is for cloud mode.";
+        pinLockSection.append(note);
+        return;
+      }
+
+      const m = mode || (pinLock ? "on" : "off");
+
+      if (m === "off") {
+        const turnOn = document.createElement("button");
+        turnOn.type = "button";
+        turnOn.className = "secondary-button";
+        turnOn.textContent = "🔒 Turn on privacy lock";
+        turnOn.addEventListener("click", () => renderPinLockSection("form"));
+        pinLockSection.append(turnOn);
+        return;
+      }
+
+      if (m === "on") {
+        const status = document.createElement("p");
+        status.className = "settings-lbl";
+        status.textContent = "✅ On — this device asks for the PIN once a day.";
+        const turnOff = document.createElement("button");
+        turnOff.type = "button";
+        turnOff.className = "secondary-button";
+        turnOff.textContent = "Turn off privacy lock";
+        turnOff.addEventListener("click", () => {
+          pinLock = null;
+          savePinLock();
+          lockNowButton.classList.add("hidden");
+          renderPinLockSection("off");
+        });
+        pinLockSection.append(status, turnOff);
+        return;
+      }
+
+      // The little creation form.
+      const pin1 = document.createElement("input");
+      pin1.className = "pin-style";
+      pin1.inputMode = "numeric";
+      pin1.maxLength = 4;
+      pin1.placeholder = "4 digits";
+      pin1.autocomplete = "off";
+
+      const pin2 = document.createElement("input");
+      pin2.className = "pin-style";
+      pin2.inputMode = "numeric";
+      pin2.maxLength = 4;
+      pin2.placeholder = "Type it once more";
+      pin2.autocomplete = "off";
+
+      const msg = document.createElement("p");
+      msg.style.color = "#c0392b";
+      msg.style.minHeight = "20px";
+
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "big-button";
+      save.textContent = "Save my PIN";
+
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.className = "secondary-button";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", () => renderPinLockSection("off"));
+
+      save.addEventListener("click", () => {
+        if (pin1.value.length !== 4) {
+          msg.textContent = "A PIN is exactly 4 digits.";
+          return;
+        }
+        if (pin1.value !== pin2.value) {
+          msg.textContent = "Those two PINs don't match. Try again.";
+          return;
+        }
+        pinLock = { pin: pin1.value, lastUnlocked: "" };
+        savePinLock();
+        lockNowButton.classList.remove("hidden");
+        renderPinLockSection("on");
+      });
+
+      digitsOnly(pin1);
+      digitsOnly(pin2);
+      pinLockSection.append(pin1, pin2, msg, save, cancel);
+      pin1.focus();
+    }
+
+    // =============================================================
     // H. Startup — decide which gate to show, then show it.
     // =============================================================
     async function startApp() {
@@ -1927,13 +2228,27 @@
         }
         db = supabase.createClient(CLOUD.url.trim(), CLOUD.key.trim());
 
+        // If the visitor just clicked the link in a password-reset
+        // email, Supabase tells us here — show the new-password
+        // card instead of the usual entry.
+        db.auth.onAuthStateChange((event) => {
+          if (event === "PASSWORD_RECOVERY") showNewPasswordForm();
+        });
+
         // Already signed in from a previous visit? The library
         // remembers the session in the browser — like a
         // "stay logged in" checkbox we never had to build.
         const { data } = await db.auth.getSession();
         if (data && data.session) {
           signedInEmail = (data.session.user && data.session.user.email) || "";
-          await enterApp();
+          if (pinLockNeededToday()) {
+            // The day-one wish: ask for the PIN once per day.
+            setLockMode("enter");
+            showScreen(lockScreen);
+            pinInput.focus();
+          } else {
+            await enterApp();
+          }
         } else {
           showAuth("");
         }

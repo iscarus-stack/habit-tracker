@@ -59,10 +59,15 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
    an "allow access" OAuth handshake, with the refresh token stored
    in an Edge Function (secret-keeping lesson #3). Design call:
    scheduled habits as real events vs one tidy daily summary note.
-   Quick win available early: one-tap "Add to Google Calendar"
-   links — zero setup, no OAuth.
-4. **Optional daily-PIN privacy overlay** — the "verify once a day"
-   feel from the original vision, layered over the real login.
+   **Tier-1 shipped Dec 19:** one-tap "📅 Add to Google Calendar"
+   links on habits with a time — zero setup, no OAuth. The full
+   automatic sync is the remaining piece.
+4. **Optional daily-PIN privacy overlay — ✅ COMPLETE (Dec 19).**
+   The day-one wish, built as the full-circle brick: a per-device
+   4-digit PIN asked once per day in cloud mode, layered over the
+   real login. Enable/disable in ⚙ Settings; the header's 🔒 Lock
+   gates anytime; "Forgot your PIN?" simply turns the privacy
+   screen off (the account login remains the true lock).
 5. **Desktop context tracker** (original plan's Phase 2) — Python
    background script + Chromium extension. The biggest item; needs
    the PC and installs. Log metadata only, never content.
