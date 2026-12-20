@@ -385,17 +385,25 @@
       padding-bottom: 6px;
     }
     .cal-day {
-      aspect-ratio: 1 / 1.2;
+      aspect-ratio: 1 / 1.32;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 4px;
+      justify-content: flex-start;
+      gap: 3px;
+      padding: 5px 2px 3px;
+      font-family: inherit;
       font-size: 14px;
       color: #1c2333;
+      background: none;
+      border: none;
       border-radius: 8px;
     }
+    button.cal-day { cursor: pointer; }         /* tappable days */
+    button.cal-day:hover { background: #f5f7fc; }
     .cal-day.today { background: #f0f3ff; font-weight: 700; }
+    .cal-day.selected { background: #e6ecff; box-shadow: inset 0 0 0 2px #4f6df5; }
+    .cal-num { line-height: 1.1; }
     .cal-dot {
       width: 6px;
       height: 6px;
@@ -403,11 +411,106 @@
       background: #e2e6f0;
     }
     .cal-dot.done { background: #2fbf71; }
+    /* Tiny colored bars inside a day cell = Google Calendar events */
+    .cal-evbars {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 2px;
+      min-height: 4px;
+    }
+    .cal-evbar { width: 10px; height: 4px; border-radius: 2px; }
+    .cal-more { font-size: 9px; line-height: 1; font-weight: 700; color: #5b6377; }
     .cal-hint {
       text-align: center;
       font-size: 12px;
       color: #a0a8bd;
       margin-top: 10px;
+    }
+
+    /* ---------- The tapped day's details, under the month grid ---------- */
+    .cal-detail {
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 12px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+    }
+    .cal-detail-date { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+    .cal-detail-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: #808aa3;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 12px 0 6px;
+    }
+    .cal-detail-date + .cal-detail-sub { margin-top: 0; }
+    .cal-empty-line { font-size: 13px; color: #808aa3; }
+    .cal-habit-chip {
+      display: inline-block;
+      font-size: 13px;
+      background: #f0f3ff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      margin: 0 6px 6px 0;
+    }
+    .cal-gcal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      margin-bottom: 6px;
+    }
+    .cal-gcal-head .cal-detail-sub { margin: 0; }
+    .cal-refresh {
+      border: none;
+      background: none;
+      color: #4f6df5;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 4px 2px;
+    }
+    .cal-gcal-status { font-size: 13px; color: #808aa3; }
+    .cal-gcal-status.err { color: #c0392b; }
+    .cal-retry {
+      margin-top: 8px;
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      color: #4f6df5;
+      background: white;
+      border: 2px solid #4f6df5;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    /* One Google Calendar event row in the day details */
+    .cal-ev {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      padding: 8px 6px;
+      border-top: 1px solid #eef1f6;
+    }
+    .cal-ev:first-child { border-top: none; }
+    .cal-ev-color { width: 4px; flex: none; border-radius: 2px; }
+    .cal-ev-main { flex: 1; min-width: 0; }
+    .cal-ev-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    .cal-ev-time { font-size: 12px; color: #5b6377; margin-top: 2px; }
+    .cal-ev-loc { font-size: 12px; color: #a0a8bd; margin-top: 2px; overflow-wrap: anywhere; }
+    .cal-ev-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #4f6df5;
+      background: #eef2ff;
+      border-radius: 999px;
+      vertical-align: middle;
     }
 
     /* ---------- The ⚙ settings card ---------- */
@@ -612,15 +715,18 @@
       <ul id="habitList"></ul>
     </div>
 
-    <!-- A month at a glance: every day you completed any habit -->
+    <!-- A month at a glance: every day you completed any habit, plus
+         the owner's Google Calendar events (inbound sync). Tap a day
+         to see that day's habits and events underneath the grid. -->
     <div id="calendarView" class="hidden">
       <div class="cal-head">
-        <button id="calPrevButton" class="cal-nav" type="button">‹</button>
+        <button id="calPrevButton" class="cal-nav" type="button" aria-label="Previous month">‹</button>
         <span id="calTitle" class="cal-title"></span>
-        <button id="calNextButton" class="cal-nav" type="button">›</button>
+        <button id="calNextButton" class="cal-nav" type="button" aria-label="Next month">›</button>
       </div>
       <div id="calGrid" class="cal-grid"></div>
-      <p class="cal-hint">a green dot = at least one habit completed that day</p>
+      <p id="calHint" class="cal-hint">a green dot = at least one habit completed that day</p>
+      <div id="calDetail" class="cal-detail"></div>
     </div>
 
     <!-- VIEW: Stats — the numbers behind the effort -->
@@ -692,7 +798,7 @@
 
         <p id="settingsMessage"></p>
 
-        <p class="settings-lbl">Google Calendar — habits with a time become real events</p>
+        <p class="settings-lbl">Google Calendar — timed habits become events, and your Google events show in the Calendar tab</p>
         <div id="calendarSection"></div>
 
         <p class="settings-lbl">Privacy lock — this device asks for a PIN once a day</p>
@@ -801,6 +907,8 @@
     const calNextButton = document.getElementById("calNextButton");
     const calTitle      = document.getElementById("calTitle");
     const calGrid       = document.getElementById("calGrid");
+    const calHint       = document.getElementById("calHint");
+    const calDetail     = document.getElementById("calDetail");
     const settingsButton     = document.getElementById("settingsButton");
     const settingsView       = document.getElementById("settingsView");
     const reminderTimeSelect = document.getElementById("reminderTimeSelect");
@@ -1772,6 +1880,7 @@
     let currentView = "today";               // which view is active
     let calMonth = new Date();
     calMonth.setDate(1);                     // park on the 1st of the current month
+    let calSelectedKey = todayKey();         // the day highlighted in the grid
 
     function showView(which) {
       currentView = which;
@@ -1912,18 +2021,38 @@
       }
       return best;
     }
+    // The month on screen as "2026-12" — the key for cached Google events.
+    function calMonthKey() {
+      return calMonth.getFullYear() + "-" + String(calMonth.getMonth() + 1).padStart(2, "0");
+    }
+
+    // Keep the highlighted day inside the month on screen: today when
+    // that's the current month, otherwise the 1st of the month.
+    function resetCalSelectedDay() {
+      const now = new Date();
+      const isThisMonth = calMonth.getFullYear() === now.getFullYear() &&
+                          calMonth.getMonth() === now.getMonth();
+      calSelectedKey = isThisMonth
+        ? todayKey()
+        : dayKey(new Date(calMonth.getFullYear(), calMonth.getMonth(), 1));
+    }
+
     calPrevButton.addEventListener("click", () => {
       calMonth.setMonth(calMonth.getMonth() - 1);
+      resetCalSelectedDay();
       renderCalendar();
     });
     calNextButton.addEventListener("click", () => {
       calMonth.setMonth(calMonth.getMonth() + 1);
+      resetCalSelectedDay();
       renderCalendar();
     });
 
     // Draw one month. For each day we ask every habit: "were you
-    // ticked that day?" — one green dot under the date if any
-    // habit says yes.
+    // ticked that day?" — one green dot under the date if any habit
+    // says yes. And when Google Calendar is connected, each day also
+    // gets tiny colored bars for that day's Google events (inbound
+    // sync, section N), and tapping a day opens its details below.
     function renderCalendar() {
       const year  = calMonth.getFullYear();
       const month = calMonth.getMonth();
@@ -1931,9 +2060,21 @@
       const daysInMonth = new Date(year, month + 1, 0).getDate();
       const todayK = todayKey();
 
+      // Keep the highlighted day sensible even if it fell outside
+      // this month (e.g. the tab was reopened after a month change).
+      if (String(calSelectedKey).slice(0, 7) !== calMonthKey()) resetCalSelectedDay();
+
       calTitle.textContent = firstDay.toLocaleDateString(undefined, {
         month: "long", year: "numeric"
       });
+
+      // While this month's Google events are loaded, the grid shows
+      // event bars and the hint explains them.
+      const googleReady = cloudOn && googleEventsState().mode === "ready";
+      const eventsByDay = googleReady ? googleEventsByDay() : new Map();
+      calHint.textContent = googleReady
+        ? "green dot = habit done · colored bars = Google Calendar event · tap a day to see it"
+        : "a green dot = at least one habit completed that day";
 
       calGrid.innerHTML = "";
 
@@ -1955,17 +2096,189 @@
       for (let day = 1; day <= daysInMonth; day++) {
         const key = dayKey(new Date(year, month, day));
         const doneCount = habits.filter((h) => h.days[key] === true).length;
-        const cell = document.createElement("span");
-        cell.className = "cal-day" + (key === todayK ? " today" : "");
-        cell.textContent = String(day);
+        const dayEvents = eventsByDay.get(key) || [];
+
+        // Every day is a button now: tap it to see that day's
+        // details (habits completed + Google Calendar events).
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "cal-day" +
+          (key === todayK ? " today" : "") +
+          (key === calSelectedKey ? " selected" : "");
+        cell.setAttribute("aria-pressed", key === calSelectedKey ? "true" : "false");
+        cell.addEventListener("click", () => {
+          calSelectedKey = key;
+          renderCalendar();
+        });
+
+        const num = document.createElement("span");
+        num.className = "cal-num";
+        num.textContent = String(day);
+        cell.append(num);
+
         const dot = document.createElement("span");
         dot.className = "cal-dot" + (doneCount > 0 ? " done" : "");
         if (doneCount > 0) {
           dot.title = doneCount + " habit" + (doneCount === 1 ? "" : "s") + " completed";
         }
         cell.append(dot);
+
+        // Up to three colored bars per day, then "+N" for the rest.
+        const bars = document.createElement("span");
+        bars.className = "cal-evbars";
+        const shown = dayEvents.slice(0, 3);
+        for (const ev of shown) {
+          const bar = document.createElement("span");
+          bar.className = "cal-evbar";
+          bar.style.background = googleEventColor(ev);
+          bars.append(bar);
+        }
+        if (dayEvents.length > shown.length) {
+          const more = document.createElement("span");
+          more.className = "cal-more";
+          more.textContent = "+" + (dayEvents.length - shown.length);
+          bars.append(more);
+        }
+        cell.append(bars);
+
         calGrid.append(cell);
       }
+
+      renderCalDetail();
+
+      // First time we look at this month (while connected): ask the
+      // server for its Google events. Safe to call often — it only
+      // starts a request when the month isn't cached or loading yet.
+      requestGoogleEventsIfNeeded();
+    }
+
+    // The panel under the month grid: what happened on the tapped day.
+    // Top half = habits completed that day; bottom half = that day's
+    // Google Calendar events (with loading / error / not-connected
+    // messages when there is nothing to list yet).
+    function renderCalDetail() {
+      calDetail.innerHTML = "";
+
+      const parts = calSelectedKey.split("-").map(Number);
+      const selectedDate = new Date(parts[0], parts[1] - 1, parts[2]);
+
+      const dateLine = document.createElement("p");
+      dateLine.className = "cal-detail-date";
+      dateLine.textContent = selectedDate.toLocaleDateString(undefined, {
+        weekday: "long", month: "long", day: "numeric"
+      });
+      calDetail.append(dateLine);
+
+      // ---- Habits completed that day ----
+      const habitsSub = document.createElement("p");
+      habitsSub.className = "cal-detail-sub";
+      habitsSub.textContent = "Habits completed";
+      calDetail.append(habitsSub);
+
+      const doneHabits = habits.filter((h) => h.days[calSelectedKey] === true);
+      if (doneHabits.length === 0) {
+        const none = document.createElement("p");
+        none.className = "cal-empty-line";
+        none.textContent = "No habits ticked this day.";
+        calDetail.append(none);
+      } else {
+        const chips = document.createElement("div");
+        for (const habit of doneHabits) {
+          const chip = document.createElement("span");
+          chip.className = "cal-habit-chip";
+          const dot = document.createElement("span");
+          dot.className = "habit-dot";
+          dot.style.background = colorOf(habit);
+          chip.append(dot, document.createTextNode(habit.name));
+          chips.append(chip);
+        }
+        calDetail.append(chips);
+      }
+
+      // Google Calendar sync only exists in cloud mode.
+      if (!cloudOn) return;
+
+      // ---- Google Calendar events for the same day ----
+      const state = googleEventsState();
+
+      const gHead = document.createElement("div");
+      gHead.className = "cal-gcal-head";
+      const gSub = document.createElement("p");
+      gSub.className = "cal-detail-sub";
+      gSub.textContent = "Google Calendar";
+      gHead.append(gSub);
+      if (state.mode === "ready" || state.mode === "error") {
+        const refresh = document.createElement("button");
+        refresh.type = "button";
+        refresh.className = "cal-refresh";
+        refresh.textContent = state.mode === "error" ? "↻ Try again" : "↻ Refresh";
+        refresh.title = "Ask Google Calendar for the latest events this month";
+        refresh.addEventListener("click", () => refreshGoogleEvents());
+        gHead.append(refresh);
+      }
+      calDetail.append(gHead);
+
+      if (state.mode !== "ready") {
+        const status = document.createElement("p");
+        status.className = "cal-gcal-status" + (state.mode === "error" ? " err" : "");
+        status.textContent = state.message;
+        calDetail.append(status);
+        return;
+      }
+
+      const dayEvents = googleEventsByDay().get(calSelectedKey) || [];
+      if (dayEvents.length === 0) {
+        const none = document.createElement("p");
+        none.className = "cal-empty-line";
+        none.textContent = "Nothing on Google Calendar this day.";
+        calDetail.append(none);
+        return;
+      }
+
+      const list = document.createElement("div");
+      list.className = "cal-ev-list";
+      for (const ev of dayEvents) list.append(buildGoogleEventRow(ev));
+      calDetail.append(list);
+    }
+
+    // One Google Calendar event: colored stripe, title, time, place.
+    function buildGoogleEventRow(ev) {
+      const row = document.createElement("div");
+      row.className = "cal-ev";
+
+      const stripe = document.createElement("span");
+      stripe.className = "cal-ev-color";
+      stripe.style.background = googleEventColor(ev);
+
+      const main = document.createElement("div");
+      main.className = "cal-ev-main";
+
+      const title = document.createElement("div");
+      title.className = "cal-ev-title";
+      title.textContent = ev.title || "(No title)";
+      if (ev.fromApp) {
+        const tag = document.createElement("span");
+        tag.className = "cal-ev-tag";
+        tag.textContent = "habit";
+        tag.title = "Created by Habit Tracker's calendar sync";
+        title.append(tag);
+      }
+
+      const time = document.createElement("div");
+      time.className = "cal-ev-time";
+      time.textContent = googleEventTimeLabel(ev);
+
+      main.append(title, time);
+
+      if (ev.location) {
+        const loc = document.createElement("div");
+        loc.className = "cal-ev-loc";
+        loc.textContent = "📍 " + ev.location;
+        main.append(loc);
+      }
+
+      row.append(stripe, main);
+      return row;
     }
 
     // Open/close the ⚙ card. Closing returns you to wherever you were.
@@ -2351,25 +2664,37 @@
     }
 
     // =============================================================
-    // N. Google Calendar sync (outbound) — habits that have a time
-    //    become REAL recurring events in the owner's Google
-    //    Calendar (30 minutes long, in the habit's color).
+    // N. Google Calendar sync — BOTH directions, one connection.
+    //
+    //    OUTBOUND: habits that have a time become REAL recurring
+    //    events in the owner's Google Calendar (30 minutes long,
+    //    in the habit's color).
+    //
+    //    INBOUND: the owner's Google Calendar events are shown
+    //    inside the app's 📅 Calendar tab. The same Edge Function
+    //    action "events" reads one month at a time; the grid draws
+    //    a small colored bar on each day that has events, and
+    //    tapping a day lists that day's events underneath.
     //
     //    The app never holds Google's keys. A Supabase Edge
     //    Function called "google-calendar" does the secret work:
     //    it runs the "allow access" handshake, keeps Google's
-    //    refresh token in a server-only table, and writes events.
-    //    This section is just the friendly face in ⚙ Settings.
+    //    refresh token in a server-only table, and reads/writes
+    //    events. This section is the friendly face in ⚙ Settings
+    //    plus the data behind the Calendar tab.
     //
     //    What happens when:
     //      · Connect tapped  -> off to Google's consent screen,
     //        back to the app at ?calendar=connected, first sync.
-    //      · Habit added / edited / deleted -> quiet sync.
+    //      · Habit added / edited / deleted -> quiet outbound sync.
     //      · App opened -> quiet catch-up sync.
     //      · "Sync now" tapped -> sync with a little report.
+    //      · Calendar tab opened -> load that month's Google events
+    //        (cached per month; ↻ Refresh asks again).
     // =============================================================
     let calendarStatus = {
       available: false,        // did the sync service answer at all?
+      checked: false,          // have we heard back about status yet?
       configured: false,       // are Google's keys set on the server?
       connected: false,        // is a Google account linked?
       email: "",               // which Google account
@@ -2396,6 +2721,205 @@
       return data;
     }
 
+    // ---------- INBOUND: the owner's Google Calendar events ----------
+    // The Calendar tab draws whatever is in these few variables
+    // (see renderCalendar in section J). One month is fetched at a
+    // time, only when the Calendar tab is opened, and remembered
+    // until something changes the calendar.
+
+    // Google's 11 event colors (the colorId numbers) -> hex colors
+    // the browser can paint. Events with no color get Google blue.
+    const GOOGLE_EVENT_COLORS = {
+      "1": "#7986cb", "2": "#33b679", "3": "#8e24aa", "4": "#e67c73",
+      "5": "#f6bf26", "6": "#f4511e", "7": "#039be5", "8": "#616161",
+      "9": "#3f51b5", "10": "#0b8043", "11": "#d50000",
+    };
+    const GOOGLE_EVENT_DEFAULT_COLOR = "#039be5";
+
+    let googleEventsCache = new Map();   // "YYYY-MM" -> list of tidy events
+    let googleEventsLoadingKey = "";     // month being fetched right now (if any)
+    let googleEventsErrorKey = "";       // month whose last fetch failed
+    let googleEventsError = "";          // plain-English reason it failed
+    let googleEventsToken = 0;           // bumped on clear, so old answers are ignored
+
+    function googleEventColor(ev) {
+      return GOOGLE_EVENT_COLORS[String(ev.colorId || "")] || GOOGLE_EVENT_DEFAULT_COLOR;
+    }
+
+    // Which day cells should show this event?
+    //   all-day events: every date from start up to (not including)
+    //     Google's end date, which is always the day AFTER the last.
+    //   timed events: the browser-local day the event starts on —
+    //     the same clock the rest of the app uses.
+    function googleEventDayKeys(ev) {
+      const keys = [];
+      if (ev.allDay) {
+        const s = String(ev.start || "").split("-").map(Number);
+        const e = String(ev.end || ev.start || "").split("-").map(Number);
+        const day = new Date(s[0], s[1] - 1, s[2]);
+        if (isNaN(day.getTime())) return keys;
+        const endDay = new Date(e[0], e[1] - 1, e[2]);
+        if (isNaN(endDay.getTime()) || endDay <= day) {
+          keys.push(dayKey(day));
+          return keys;
+        }
+        let guard = 0;
+        while (day < endDay && guard < 62) {
+          keys.push(dayKey(day));
+          day.setDate(day.getDate() + 1);
+          guard++;
+        }
+        return keys;
+      }
+      const when = new Date(ev.start);
+      if (!isNaN(when.getTime())) keys.push(dayKey(when));
+      return keys;
+    }
+
+    // The events loaded for the month on screen (null = not loaded yet).
+    function googleEventsForMonth() {
+      return googleEventsCache.get(calMonthKey()) || null;
+    }
+
+    // day key ("2026-12-19") -> that day's events, all-day first then
+    // by start time. Built fresh from the month's list each time.
+    function googleEventsByDay() {
+      const byDay = new Map();
+      for (const ev of googleEventsForMonth() || []) {
+        for (const key of googleEventDayKeys(ev)) {
+          if (!byDay.has(key)) byDay.set(key, []);
+          byDay.get(key).push(ev);
+        }
+      }
+      for (const list of byDay.values()) {
+        list.sort((a, b) => {
+          if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+          if (a.allDay) return String(a.start).localeCompare(String(b.start));
+          return new Date(a.start) - new Date(b.start);
+        });
+      }
+      return byDay;
+    }
+
+    // "All day", "9:00 AM", or "9:00 – 10:00 AM" (in the owner's own clock).
+    function googleEventTimeLabel(ev) {
+      if (ev.allDay) return "All day";
+      const start = new Date(ev.start);
+      if (isNaN(start.getTime())) return "";
+      const timeOnly = { hour: "numeric", minute: "2-digit" };
+      const startText = start.toLocaleTimeString(undefined, timeOnly);
+      const end = new Date(ev.end);
+      if (isNaN(end.getTime())) return startText;
+      const sameDay = dayKey(start) === dayKey(end);
+      const endText = end.toLocaleTimeString(undefined, sameDay
+        ? timeOnly
+        : { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      return startText + " – " + endText;
+    }
+
+    // Can we ask for Google events right now?
+    function googleEventsUsable() {
+      return cloudOn && !!db && calendarStatus.available && calendarStatus.connected &&
+        !calendarStatus.needs_reconnect && !calendarStatus.setup_needed;
+    }
+
+    // What should the Calendar tab say about Google events?
+    //   mode "checking" | "unavailable" | "not_connected" | "reconnect"
+    //        | "loading" | "error" | "ready"
+    function googleEventsState() {
+      if (!calendarStatus.checked) return { mode: "checking", message: "Checking your Google Calendar connection…" };
+      if (!calendarStatus.available) return { mode: "unavailable", message: "Google Calendar sync isn't switched on yet — the one-time setup is in CALENDAR-SYNC-GUIDE.md." };
+      if (calendarStatus.setup_needed) return { mode: "unavailable", message: "⚠️ One step left: run calendar-sync-setup.sql in Supabase's SQL editor." };
+      if (!calendarStatus.configured) return { mode: "unavailable", message: "Not set up on the server yet — add the Google keys in Supabase (CALENDAR-SYNC-GUIDE.md, Part B)." };
+      if (!calendarStatus.connected) return { mode: "not_connected", message: "Not connected yet — open ⚙ Settings and tap Connect Google Calendar to see your events here." };
+      if (calendarStatus.needs_reconnect) return { mode: "reconnect", message: "⚠️ Your Google connection expired — open ⚙ Settings and tap Reconnect Google Calendar." };
+      const key = calMonthKey();
+      if (googleEventsErrorKey === key && googleEventsError) return { mode: "error", message: "⚠️ " + googleEventsError };
+      if (googleEventsCache.has(key)) return { mode: "ready", message: "" };
+      return { mode: "loading", message: "Loading your Google Calendar…" };
+    }
+
+    // The hint shown when the events action fails because the
+    // Supabase function is still the older (outbound-only) copy.
+    const CALENDAR_FUNCTION_OLD =
+      "The calendar service hasn't been updated yet — re-paste edge-function-google-calendar.js " +
+      "in Supabase and click Deploy updates (CALENDAR-SYNC-GUIDE.md, Part B).";
+
+    // Forget cached Google events; used when the calendar may have
+    // changed (outbound sync changed something, the account was
+    // connected / disconnected / refreshed).
+    function invalidateGoogleEvents() {
+      googleEventsCache = new Map();
+      googleEventsLoadingKey = "";
+      googleEventsErrorKey = "";
+      googleEventsError = "";
+      googleEventsToken++;        // answers to older requests are ignored
+    }
+
+    // Called at the end of renderCalendar(): asks for this month's
+    // events only if Google is connected and the month isn't already
+    // cached, on its way, or waiting on a failed attempt (a failed
+    // month waits for ↻ Try again / ↻ Refresh — never retries on its own,
+    // so a broken connection can't turn into an endless loop).
+    function requestGoogleEventsIfNeeded() {
+      if (!googleEventsUsable()) return;
+      const key = calMonthKey();
+      if (googleEventsCache.has(key)) return;
+      if (googleEventsLoadingKey === key) return;
+      if (googleEventsErrorKey === key && googleEventsError) return;
+      loadGoogleEvents(key);
+    }
+
+    // The ↻ Refresh button (and the error retry): forget the cached
+    // months and ask Google again for the month on screen.
+    function refreshGoogleEvents() {
+      invalidateGoogleEvents();
+      renderCalendar();
+    }
+
+    // Ask the Edge Function for one month of Google events. The month
+    // bounds are local midnights, so the window matches the owner's
+    // own calendar days.
+    async function loadGoogleEvents(key) {
+      const monthParts = key.split("-").map(Number);
+      const timeMin = new Date(monthParts[0], monthParts[1] - 1, 1).toISOString();
+      const timeMax = new Date(monthParts[0], monthParts[1], 1).toISOString();
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+      const token = ++googleEventsToken;
+      googleEventsLoadingKey = key;
+      googleEventsErrorKey = "";
+      googleEventsError = "";
+      if (currentView === "calendar" && calMonthKey() === key) renderCalendar();
+
+      try {
+        const res = await callCalendar({ action: "events", timeMin: timeMin, timeMax: timeMax, timezone: timezone });
+        if (token !== googleEventsToken) return;       // a newer request took over
+        googleEventsLoadingKey = "";
+        if (res && res.ok) {
+          googleEventsCache.set(key, Array.isArray(res.events) ? res.events : []);
+        } else {
+          if (res && res.needs_reconnect) calendarStatus.needs_reconnect = true;
+          if (res && res.not_connected) calendarStatus.connected = false;
+          if (res && res.setup_needed) calendarStatus.setup_needed = true;
+          let why = (res && res.message) || "Couldn't load your Google Calendar — try again.";
+          if (/unknown action/i.test(why)) why = CALENDAR_FUNCTION_OLD;
+          googleEventsErrorKey = key;
+          googleEventsError = why;
+        }
+      } catch (err) {
+        if (token !== googleEventsToken) return;
+        googleEventsLoadingKey = "";
+        let why = (err && err.message) || "Couldn't reach Google Calendar — check your connection.";
+        if (/unknown action/i.test(why)) why = CALENDAR_FUNCTION_OLD;
+        googleEventsErrorKey = key;
+        googleEventsError = why;
+      }
+
+      // Redraw if this month is still the one on screen.
+      if (currentView === "calendar" && calMonthKey() === key) renderCalendar();
+    }
+
     function calendarStatusLine() {
       if (!cloudOn) return "Google Calendar sync needs your cloud account — sign in first.";
       if (!calendarStatus.available) return "Not switched on yet — the one-time setup is in CALENDAR-SYNC-GUIDE.md.";
@@ -2404,9 +2928,9 @@
       if (calendarStatus.connected && calendarStatus.needs_reconnect) return "⚠️ Your Google connection expired — tap Reconnect below (one tap renews it).";
       if (calendarStatus.connected) {
         return "✅ Connected" + (calendarStatus.email ? " as " + calendarStatus.email : "") +
-          " — habits with a time sync automatically as recurring events.";
+          " — timed habits sync to Google, and your Google events appear in the Calendar tab.";
       }
-      return "Not connected yet. Connect once, and every habit with a time appears in Google Calendar.";
+      return "Not connected yet. Connect once to sync timed habits to Google Calendar and see your Google events in the Calendar tab.";
     }
 
     function setCalendarNote(text, isError) {
@@ -2465,7 +2989,9 @@
         finePrint.textContent =
           "Only habits with a time of day become events. Each one is a recurring event " +
           "(30 minutes, in the habit's color). Edit the habit in the app and its event " +
-          "updates; delete the habit or remove its time and the event is removed.";
+          "updates; delete the habit or remove its time and the event is removed. " +
+          "The other way round: your Google Calendar events show up in the 📅 Calendar tab " +
+          "— tap a day there to see its events.";
         calendarSection.append(finePrint);
       }
     }
@@ -2476,6 +3002,7 @@
       try {
         const res = await callCalendar({ action: "status" });
         calendarStatus.available = true;
+        calendarStatus.checked = true;
         if (!res || res.ok === false) return;
         calendarStatus.configured = !!res.configured;
         calendarStatus.connected = !!res.connected;
@@ -2485,6 +3012,7 @@
       } catch (err) {
         // Function not deployed yet (or offline): stay calm and quiet.
         calendarStatus.available = false;
+        calendarStatus.checked = true;
       }
     }
 
@@ -2522,6 +3050,13 @@
           if (res && res.ok) {
             calendarStatus.needs_reconnect = false;
             if (res.email) calendarStatus.email = res.email;
+            // Outbound sync just changed something at Google (or made
+            // sure it's there) — so any cached Google events may be
+            // stale. Forget them; the Calendar tab reloads if it's open.
+            if (res.created || res.updated || res.removed) {
+              invalidateGoogleEvents();
+              if (!calendarView.classList.contains("hidden")) renderCalendar();
+            }
             const total = res.total || 0;
             const parts = [];
             if (res.created) parts.push(res.created + " added");
@@ -2603,6 +3138,8 @@
         calendarStatus.connected = false;
         calendarStatus.email = "";
         calendarStatus.needs_reconnect = false;
+        invalidateGoogleEvents();              // no more Google events to show
+        if (!calendarView.classList.contains("hidden")) renderCalendar();
         setCalendarNote(res.message || "Disconnected.", false);
       } catch (err) {
         setCalendarNote(err.message || "Couldn't disconnect — try again.", true);
@@ -2633,6 +3170,7 @@
 
       if (cameBack === "connected") {
         if (calendarStatus.connected) {
+          invalidateGoogleEvents();            // fresh connection, fresh events
           showStatus("✅ Google Calendar connected — syncing your timed habits…");
           const result = await syncCalendar();
           if (result) showStatus(result.text);
@@ -2654,6 +3192,10 @@
       }
 
       if (!settingsView.classList.contains("hidden")) renderCalendarSection();
+      // If the Calendar tab was opened while we were still checking
+      // the connection, draw it again now that we know the answer
+      // (this starts the month's Google events load if connected).
+      if (currentView === "calendar" && settingsView.classList.contains("hidden")) renderCalendar();
     }
 
     // =============================================================
