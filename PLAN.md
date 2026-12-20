@@ -20,11 +20,22 @@
 - **Guides:** `SETUP.md` = full setup walkthrough. `README.md` = repo intro.
 - **Schedule:** `habit-tracker-schedule.ics` = the project calendar
   (imported to Google Calendar; personal file — no need to upload).
-- **Calendar sync (outbound):** code is built and offline-tested
-  (`edge-function-google-calendar.js` + `calendar-sync-setup.sql` +
-  the Google Calendar card in ⚙ Settings). It goes live once the
-  owner does the one-time Google Cloud + Supabase setup in
-  `CALENDAR-SYNC-GUIDE.md` (Parts A–D) and commits the new files.
+- **Calendar sync (outbound): LIVE-VERIFIED (Dec 19, 2026).** Timed
+  habits become recurring 30-minute Google Calendar events and follow
+  the app's edits/deletes. One-time setup done (Google Cloud project
+  + `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` secrets + `google-calendar`
+  Edge Function + `calendar-sync-setup.sql`); guide in
+  `CALENDAR-SYNC-GUIDE.md`.
+- **Calendar sync (inbound) — queue #2: LIVE-VERIFIED (Dec 19, 2026).**
+  The owner's Google Calendar events now show inside the app's Calendar
+  tab: colored bars on the month grid (owner confirmed live), and
+  tapping a day lists that day's habits completed plus its Google
+  events (time, place, and a small "habit" tag on events the app itself
+  created). Same connection, same `calendar.events` permission — no
+  Google Cloud, SQL or secret changes: the Edge Function gained a
+  read-only `events` action and `index.html` gained the Calendar-tab
+  view. **Next up: queue #3 — desktop context tracker** (needs a short
+  planning chat with the owner first).
 
 ## Architecture in one paragraph
 
@@ -66,17 +77,32 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
    scheduled habits as real events vs one tidy daily summary note.
    **Tier-1 shipped Dec 19:** one-tap "📅 Add to Google Calendar"
    links on habits with a time — zero setup, no OAuth. **Outbound
-   automatic sync built Dec 19** (awaiting the owner's one-time setup
-   + live check — see `CALENDAR-SYNC-GUIDE.md`): Edge Function
-   `google-calendar` runs the OAuth handshake (secrets in the
-   dashboard, refresh token in a server-only table, one-time state
+   automatic sync shipped & live-verified Dec 19** ("calendar synced"):
+   Edge Function `google-calendar` runs the OAuth handshake (secrets in
+   the dashboard, refresh token in a server-only table, one-time state
    ticket, own login check because "Verify JWT" is off), and keeps
    one recurring 30-minute event per timed habit in step with the app
    (create / update / delete, 404 = recreated, `invalid_grant` =
    Reconnect). The scope (`calendar.events`) is already the one
-   inbound will reuse. Lesson: Google External/Testing apps expire
+   inbound will reuse. Lessons: Google External/Testing apps expire
    their refresh token after ~7 days — Reconnect is one tap and
-   never duplicates events.
+   never duplicates events; the service role needs an explicit table
+   grant even on `habits` (hit live: "permission denied for table
+   habits" until `grant select on table public.habits to service_role`).
+   **Inbound LIVE-VERIFIED Dec 19, 2026 (owner confirmed colored event
+   bars on days in the live Calendar tab):** the same `google-calendar`
+   function gained a
+   read-only `events` action (Google `events.list`, one month at a
+   time, recurring events expanded, up to 4 pages, window capped at 62
+   days) and the app's Calendar tab draws the owner's Google events as
+   colored bars on the grid, with a tapped-day detail panel (habits
+   completed + events with time, place, and a "habit" tag for
+   app-created events), a ↻ Refresh button and friendly Reconnect /
+   Connect / error messages. Cache clears after connect, disconnect and
+   whenever outbound sync changes something. No new consent, no SQL,
+   no secrets — only `edge-function-google-calendar.js` and `index.html`
+   changed. Tested offline: 54 function tests (21 inbound + 33
+   existing) + browser walkthrough with a fake backend.
 4. **Optional daily-PIN privacy overlay — ✅ COMPLETE (Dec 19).**
    The day-one wish, built as the full-circle brick: a per-device
    4-digit PIN asked once per day in cloud mode, layered over the
