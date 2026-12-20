@@ -1,0 +1,15 @@
+{
+  "_help": "Settings for the Habit Context desktop tracker. data_dir = where your private logs and daily notes are saved (default: a HabitContext folder in your user folder; you can point it inside an Obsidian vault instead). idle_minutes = pause counting after this many minutes without keyboard or mouse. port = local door the browser extension uses (leave 8766 unless another program needs it). daily_notes = write Obsidian-friendly daily Markdown notes. Close and reopen the tracker after changing anything here.",
+  "data_dir": "~/HabitContext",
+  "idle_minutes": 5,
+  "port": 8766,
+  "daily_notes": true,
+  "ignored_processes": [
+    "lockapp.exe",
+    "logonui.exe",
+    "searchhost.exe",
+    "searchapp.exe",
+    "shellexperiencehost.exe",
+    "startmenuexperiencehost.exe"
+  ]
+}

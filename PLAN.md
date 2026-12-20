@@ -34,8 +34,22 @@
   created). Same connection, same `calendar.events` permission — no
   Google Cloud, SQL or secret changes: the Edge Function gained a
   read-only `events` action and `index.html` gained the Calendar-tab
-  view. **Next up: queue #3 — desktop context tracker** (needs a short
-  planning chat with the owner first).
+  view.
+- **Desktop context tracker (queue #3): CODE BUILT & TESTED (Dec 19,
+  2026), awaiting the owner's one-time install + live check.** A hidden
+  Python background script (`desktop-tracker/context_tracker.py`) notes
+  the program in front of you and — via a small extension for Chrome
+  and Opera — the website's domain (metadata only: app names + domains;
+  never window titles, paths, content, keys or screenshots). It pauses
+  when you're idle and writes a private diary on the PC: Obsidian-friendly
+  daily notes (`daily\YYYY-MM-DD.md`; only the marked auto block is
+  rewritten, your own notes are never touched) plus a raw JSONL log in
+  `C:\Users\<you>\HabitContext`. No cloud, no app changes. Owner's
+  choices: Chrome + Opera, private local file, Obsidian for educational
+  notes. To go live: follow `desktop-tracker/README.md` — Start
+  Tracker.bat, load the extension unpacked in both browsers, popup shows
+  "Connected", browse a minute and open today's note. **Next up: queue
+  #4 — adaptive engine (lite)** once the owner confirms.
 
 ## Architecture in one paragraph
 
@@ -112,6 +126,26 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
 5. **Desktop context tracker** (original plan's Phase 2) — Python
    background script + Chromium extension. The biggest item; needs
    the PC and installs. Log metadata only, never content.
+   **Built & tested Dec 19, 2026; awaiting the owner's install + live
+   check.** Lives in `desktop-tracker/` (guide: `desktop-tracker/README.md`):
+   `context_tracker.py` (standard-library Python, runs hidden via
+   `Start Tracker.bat`; `Autostart ON.bat` starts it at sign-in) samples
+   the foreground program every second and receives ONLY website domains
+   from the extension over a local-only door (`127.0.0.1:8766`). A
+   Manifest V3 extension (`desktop-tracker/extension/`, loaded unpacked
+   in Chrome and Opera) reports the active tab's domain on tab/window
+   events and a 30 s heartbeat (`{browser, focused, domain, at}`; no
+   titles, paths, or content). Idle time (default 5 min) is paused and
+   given back; slices are checkpointed every 30 s and split at midnight.
+   Private output in `C:\Users\<you>\HabitContext`: `raw\YYYY-MM-DD.jsonl`
+   (fields: start, end, seconds, app, name, domain) and Obsidian-friendly
+   `daily\YYYY-MM-DD.md` (totals table + timeline inside
+   `habit-context:auto` markers; owner's own Notes are never touched).
+   Tested: 32 Python unit tests + 14 real-Windows integration checks
+   (live foreground sampling, domain attribution through the HTTP door,
+   Start/Stop/Autostart bats, single-instance guard) + 13 extension tests
+   in Deno. Not yet confirmed in the owner's real browsers — that's the
+   live check.
 6. **Adaptive engine** (original plan's Phase 4) — depends on #5's
    data, or a lighter version on top of #1's Stats tab.
 7. **Someday:** rebuild in React/Next.js; an AI coach via a Supabase

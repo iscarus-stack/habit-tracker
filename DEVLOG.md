@@ -19,6 +19,49 @@ Every AI working on this project reads this file first.
 
 ## Log (newest first)
 
+### 2026-12-19 — 🛠️ Queue #3 built: Desktop context tracker (waiting for your install)
+- Your answers: **Chrome + Opera**, a **private file on your PC**, and
+  **Obsidian** for educational notes → all built that way. No cloud, no
+  changes to the habit-tracker app itself.
+- New folder **`desktop-tracker/`** with:
+  - a small hidden **Python tracker** (`Start Tracker.bat` / `Stop
+    Tracker.bat` / `Autostart ON.bat` / `Autostart OFF.bat`) that notes
+    which program is in front and, for Chrome/Opera, which website
+    **domain** (only the name, like `github.com`). It **never** records
+    window titles, full addresses, page content, what you type, or
+    screenshots. After 5 idle minutes it pauses and doesn't count the
+    break.
+  - a tiny **Habit Context Bridge** extension for Chrome and Opera
+    (`desktop-tracker/extension/`) that only tells the tracker on your
+    PC the current site's name (through `127.0.0.1`, never the internet).
+  - your private diary in **`C:\Users\danie\HabitContext\`**:
+    Obsidian-friendly daily notes (`daily\2026-12-19.md` — totals table
+    + timeline, plus a free **Notes** area that is never overwritten) and
+    a raw one-line log (`raw\`). Open that folder as an Obsidian vault to
+    use it.
+- **Tested offline:** 32 Python unit tests + 14 real-Windows integration
+  checks (live foreground sampling, domain attribution, Start/Stop bats,
+  single-instance guard, Autostart ON/OFF) + 13 extension tests — all
+  pass.
+- **Your one-time setup (~5 min) — full steps in `desktop-tracker/README.md`:**
+  1. Double-click **`Start Tracker.bat`** in `desktop-tracker` (it runs
+     hidden; first run creates `config.json` + `HabitContext` folder).
+  2. **Chrome:** `chrome://extensions` → Developer mode ON → **Load
+     unpacked** → pick `desktop-tracker\extension`.
+  3. **Opera:** `opera://extensions` → Developer mode ON → **Load
+     unpacked** → same `extension` folder.
+  4. Optional: double-click **`Autostart ON.bat`** so it starts with
+     Windows.
+  - Upload the `desktop-tracker` folder to GitHub when convenient
+    (skip `config.json`, `tracker.log`, `tracker.pid` if they exist).
+- **Live check:** click the **Habit Context Bridge** icon in Chrome →
+  popup says "✓ Connected — your PC tracker is running." Browse a site
+  or two (say github.com) for a minute or two, then open
+  `C:\Users\danie\HabitContext\daily\<today's date>.md` → under *Where
+  the time went* you should see `github.com (Chrome)` and `Chrome` with
+  time, plus a timeline. Once it works, queue #3 can be ticked — next up
+  is #4 (adaptive engine, lite).
+
 ### 2026-12-19 — ✅ Queue #2 DONE & LIVE-VERIFIED: Calendar sync, inbound is live
 - Uploaded `index.html`, cleared the Supabase code editor completely,
   pasted the updated `edge-function-google-calendar.js` and deployed —

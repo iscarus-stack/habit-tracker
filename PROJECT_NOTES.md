@@ -29,7 +29,10 @@ history preserved · **automatic Google Calendar sync, outbound
 30-minute events in the owner's Google Calendar · **automatic Google
 Calendar sync, inbound (live-verified Dec 19, 2026: colored event bars
 on days in the live Calendar tab)** — the owner's Google Calendar events
-show inside the app's Calendar tab.
+show inside the app's Calendar tab · **desktop context tracker — code
+built & tested Dec 19, 2026** (`desktop-tracker/`: Windows Python
+background script + Chrome/Opera extension + Obsidian-friendly private
+daily notes; awaiting the owner's one-time install + live check).
 
 ## CALENDAR SYNC, OUTBOUND — HOW IT'S BUILT (for inbound #2 and beyond)
 - `calendar-sync-setup.sql` — 3 server-only tables (`calendar_credentials`,
@@ -152,6 +155,136 @@ Deploy updates.)
 - To change the function: re-paste the file into the Supabase dashboard
   editor for `google-calendar` → **Deploy updates**. No SQL run needed.
 
+## DESKTOP CONTEXT TRACKER — HOW IT'S BUILT (queue #3, for later items)
+Status: code built & tested Dec 19, 2026; awaiting the owner's one-time
+install (`desktop-tracker/README.md`) + live check. Owner's choices
+(Dec 19, 2026): **Chrome and Opera** browsers; **private file on the PC**
+(no cloud, no app changes); may link it to **Obsidian for educational
+notes** → hence Obsidian-friendly daily Markdown notes with a free
+"Notes" area.
+- **Location:** `desktop-tracker/` inside the habit-tracker project
+  folder (upload-worthy program files only; runtime/private files are
+  listed in `desktop-tracker/.gitignore`: `config.json`, `tracker.log*`,
+  `tracker.pid`, `stop.flag`, `__pycache__/`). The private diary lives
+  OUTSIDE the project by default: `C:\Users\<you>\HabitContext\`
+  (`raw\YYYY-MM-DD.jsonl` + `daily\YYYY-MM-DD.md` + `README.md`).
+  Config override `data_dir` can point inside an Obsidian vault.
+- **`desktop-tracker/context_tracker.py`** — single file, Python standard
+  library only (Python 3.15 on the PC; run hidden via `pyw -3`). Windows
+  probes via ctypes: `get_foreground_process()` (GetForegroundWindow →
+  pid → QueryFullProcessImageNameW → basename, never window titles),
+  `get_idle_seconds()` (GetLastInputInfo + GetTickCount 32-bit wrap),
+  `pid_alive()` (OpenProcess + GetExitCodeProcess == STILL_ACTIVE).
+  Recorded fields are ONLY `start, end, seconds, app, name, domain`
+  (naive local ISO seconds). No window titles, paths, content, keys or
+  screenshots anywhere.
+- **Extension reports (in memory only):** `ReportStore` keeps the latest
+  report per browser kind with `time.monotonic()` timestamps and expires
+  it after `fresh_seconds` (150 s default). `resolve_activity()` adds a
+  domain only when the foreground process maps to that SAME browser
+  kind (`browser_by_process`: chrome.exe→chrome, opera.exe→opera, plus
+  edge/brave/vivaldi) and its report is fresh + `focused:true`. Test
+  configs can override `browsers` (used to test attribution live).
+  `clean_domain()` accepts plain hostnames only (strips `www.`).
+- **Local door:** `BridgeServer` (ThreadingHTTPServer) on
+  `127.0.0.1:<port>` (default 8766): `GET /ping` → `{ok:true,...}`,
+  `POST /report` JSON ≤ 4 KB → `ReportStore.update`. CORS headers +
+  OPTIONS handled (extension posts `text/plain` so no preflight).
+  **Windows gotcha:** `allow_reuse_address=False` +
+  `SO_EXCLUSIVEADDRUSE` in `server_bind()` — with SO_REUSEADDR a second
+  process could bind the same port (seen in tests). If the port is busy
+  the tracker still runs and logs "browser bridge could not start…".
+- **`SegmentTracker`:** tick every `sample_seconds` (1 s).
+  idle_seconds ≥ idle threshold → close current at `now - idle_seconds`
+  (gives idle time back; zero/negative slices dropped) and pause; ignored
+  or unknown foreground (e.g. LockApp.exe) → close at now, pause; same
+  key `(app, domain)` → extend and checkpoint every `checkpoint_seconds`
+  (30 s: close + reopen so a crash loses ≤ 30 s); different key → close +
+  open. `_close()` splits at midnight so raw files only hold their day.
+  `finish()` flushes on clean stop. `flush_notes()` rewrites daily notes
+  for `dirty_days` (main loop throttles to every 3 s).
+- **Obsidian notes:** `build_auto_block()` → "## Where the time went"
+  table (biggest first, `format_duration` like `1h 05m`) + "## Timeline"
+  with adjacent same-activity slices merged (`merge_segments`, 2 s gap
+  tolerance); spans < 3 s skipped in the timeline only; spans < 60 s (or
+  same minute) show HH:MM:SS. New note skeleton (`render_new_note`) has
+  YAML frontmatter `tags: [habit-context, time-log]`, date title, marker
+  block, and a free `## Notes` area. `write_day_note()` only replaces
+  text between `<!-- habit-context:auto:start -->` and
+  `<!-- habit-context:auto:end -->` (`update_note_text`), preserving
+  everything the owner writes; an existing note without markers gets
+  the block appended. **Never overwrite owner text outside the markers.**
+- **Main loop:** pid file single-instance guard (stale pid ignored via
+  liveness check), auto-creates `config.json` (with `_help` text) if
+  missing, rotates `tracker.log` > 256 KB, starts bridge, ticks, flushes
+  notes, exits cleanly on SIGINT/SIGTERM/SIGBREAK or when
+  `desktop-tracker/stop.flag` appears (removes pid + stop flag, closes
+  server). `Stop Tracker.bat` writes `stop.flag`, waits ~3 s, force-kills
+  only as fallback. `Start Tracker.bat` uses `pyw -3` (falls back to
+  pythonw beside `sys.executable`). `Autostart ON.bat` / `OFF.bat` create
+  / remove a Startup shortcut named `Habit Context Tracker.lnk` pointing
+  at `Start Tracker.bat` (PowerShell WScript.Shell).
+- **`desktop-tracker/extension/`** — MV3, name "Habit Context Bridge";
+  `permissions: ["tabs","alarms"]`, `host_permissions:
+  ["http://127.0.0.1/*"]` ONLY; `background.service_worker =
+  background.js` with `"type":"module"`; `action.default_popup =
+  popup.html`; icons 16/32/48/128 (white check on indigo). `background.js`
+  exports `browserKind`, `domainFromUrl`, `createBridge`; bottom block
+  wires real `chrome` only when present (Deno tests import it safely).
+  Reports `{browser, focused, domain, at}` (domain only for http/https,
+  `www.` stripped, non-web pages → `""`; unfocused → `focused:false,
+  domain:""` without even querying tabs). Dedupe on `focused|domain`
+  unless `force`; failed POSTs keep `lastKey` so the next event retries.
+  `getLastFocused({populate:false, windowTypes:["normal"]})` +
+  `tabs.query({active:true, windowId})`. Listeners: tabs onActivated/
+  onUpdated/onRemoved, windows onFocusChanged/onRemoved (debounced
+  120 ms); alarms heartbeat `periodInMinutes: 0.5` created once; runtime
+  onStartup/onInstalled → ensureHeartbeat + forced report; top level
+  registers listeners, ensures alarm, sends a forced report.
+  `browserKind`: OPR/→opera, Edg/→edge, Vivaldi/→vivaldi,
+  navigator.brave→brave, else chrome. `popup.html` + `popup.js` ping
+  `http://127.0.0.1:8766/ping` and show Connected / not-running advice.
+- **Tests run Dec 19, 2026 (all pass):**
+  - Python unit: 32 tests (`ctx-tests/test_tracker.py`, fake clock/PC,
+    temp dirs) — domains, config, report freshness + per-browser
+    attribution, checkpoints/switching/idle give-back/midnight split/
+    ignored windows, note merge + owner-text preservation, HTTP bridge
+    (ping/report/bad requests/port busy), Windows probes.
+  - Real Windows integration: 14 checks (`ctx-integration/integration.py`,
+    temp copies only, never the real data folder) — live foreground
+    sampling, extension-style HTTP reports mapped to a browser → domains
+    github.com/youtube.com recorded and shown in note totals + timeline,
+    unfocused drops domain, Opera report ignored for Chrome process, junk
+    domain rejected, clean stop via stop.flag, Start/Stop bats, second
+    copy exits, Autostart ON/OFF create/remove the Startup shortcut.
+  - Extension: 13 tests in Deno (`ext-tests/ext.test.mjs`, fake chrome +
+    fake fetch) — domainFromUrl, browserKind, report payload/dedupe/
+    focus/no-window/retry, debounce, heartbeat alarm, manifest + icons,
+    privacy scan (code only talks to 127.0.0.1, never reads tab.title/
+    content APIs).
+  - Gotchas found in testing: (1) passing wall-clock `datetime` into the
+    monotonic report store crashed domain lookup — `resolve_activity`
+    must use the store's own clock; (2) SO_REUSEADDR allowed two servers
+    on one port on Windows → exclusive bind; (3) piping a bat's output
+    hangs if it starts a detached hidden process (test harness only).
+  - Command-line `--load-extension` / headless Chrome did NOT run the
+    extension (branded Chrome restriction) — the supported path is the
+    owner loading it unpacked from `chrome://extensions` /
+    `opera://extensions`, which is the live check. Headless-free tests
+    above cover manifest/logic; real-browser quirks (if any) will show
+    in the owner's live check.
+- **Live check for the owner:** double-click `Start Tracker.bat`; load
+  the `desktop-tracker\extension` folder unpacked in Chrome
+  (`chrome://extensions` → Developer mode → Load unpacked) and in Opera
+  (`opera://extensions` → Developer mode → Load unpacked); click the
+  Habit Context Bridge icon → popup says "✓ Connected — your PC tracker
+  is running."; browse a couple of sites for a minute; open
+  `C:\Users\danie\HabitContext\daily\<today>.md` → table + timeline show
+  the site names (like `github.com (Chrome)`) and the apps with time.
+  Optional: `Autostart ON.bat`. To change the Python: edit
+  `context_tracker.py`; nothing to re-deploy to any server (it runs
+  locally from this folder).
+
 ## HOW TO WORK HERE (the rules)
 1. Read first: PLAN.md (roadmap + lessons), SETUP.md (build story),
    then index.html top-to-bottom before changing it.
@@ -175,15 +308,17 @@ Deploy updates.)
 - [x] 2. CALENDAR SYNC, INBOUND — DONE & LIVE-VERIFIED Dec 19, 2026
       (owner uploaded + deployed; live check confirmed: colored event
       bars on days in the Calendar tab; see section above).
-- [ ] 3. DESKTOP CONTEXT TRACKER — Windows Python background script
-      + Chromium extension; metadata only (app names, domains),
-      never content. NEXT UP (needs planning with the owner first —
-      see note below the queue items).
-      NOTE for the next session: before building, settle with the
-      owner in plain English what gets tracked, where the data lives
-      (local file vs cloud), whether it needs a dashboard/Stats-tab
-      display, and how it starts with Windows. Python `py` (3.15) is
-      already installed on this PC; git/deno/node are NOT on PATH
+- [ ] 3. DESKTOP CONTEXT TRACKER — CODE BUILT & TESTED Dec 19, 2026
+      (`desktop-tracker/` folder: Windows Python background script +
+      Chrome/Opera extension + Obsidian-friendly private daily notes;
+      metadata only — app names, domains, never content; owner chose
+      Chrome + Opera and a private local file for Obsidian notes).
+      See the DESKTOP CONTEXT TRACKER section above. Waiting on the
+      owner: one-time setup in `desktop-tracker/README.md` (Start
+      Tracker.bat + load the extension unpacked in Chrome and Opera)
+      and confirm the live check. Do NOT rebuild — tick this box once
+      the owner confirms, then move on to #4. Python `py` (3.15) and
+      `pyw` are on PATH on this PC; git/deno/node are NOT on PATH
       (deno is only in temp tools).
 - [ ] 4. ADAPTIVE ENGINE (lite first) — Stats-tab insights grow into
       suggestions ("you skip this after 9pm").
