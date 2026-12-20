@@ -19,6 +19,29 @@ Every AI working on this project reads this file first.
 
 ## Log (newest first)
 
+### 2026-12-20 — ✅ Queue #4 DONE & LIVE-VERIFIED: Suggestions section is live in your Stats tab
+- The owner uploaded `index.html` and the live Stats tab now shows the
+  new **"💡 Suggestions for you"** section — heading + "Tick habits for
+  a few days and personal suggestions will show up here." starter card,
+  above the habit cards (confirmed by screenshot). Your account had 1
+  habit with 0 ticks, so the starter card is the expected first state:
+  a *"🚀 Great start on "finish habit tracker"…"* card appears after 2
+  ticks in the first days, and weekday / schedule / cooled-off
+  suggestions show up once a few weeks of ticks exist.
+- Queue #4 ticked in `PROJECT_NOTES.md` — items #1–#4 are all live.
+- **Next up: queue #5 — Maestro orchestration** (install Node.js, set
+  up the open-source Maestro multi-agent orchestrator — free Gemini as
+  planner, OpenCode as builder — run one real task, document it). Not
+  planned with you yet: needs a short chat about what one real task to
+  automate and the go-ahead to install Node.js on the PC. Remember
+  `DEVLOG.md` wishes can reorder the queue at any time.
+- Optional later: the fuller adaptive engine that also reads your
+  local desktop diary (e.g. "you plan to study at 6pm, but that's when
+  YouTube wins") — would need a deliberate import from
+  `C:\Users\danie\HabitContext`, which stays private on your PC for now.
+- Housekeeping: upload the updated `PLAN.md`, `PROJECT_NOTES.md`,
+  `DEVLOG.md` to GitHub when convenient.
+
 ### 2026-12-20 — 🛠️ Queue #4 built: Adaptive engine (lite) — suggestions in your Stats tab (waiting for your upload)
 - You chose **"go light"** → it uses **only your habit history** (no
   desktop diary, no new setup, no Supabase or Google changes). Works on

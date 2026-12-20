@@ -18,7 +18,7 @@ are. Read this file + PLAN.md + SETUP.md before touching any code.
   reminders.js`) called by a pg_cron schedule every 15 minutes for
   closed-app push reminders.
 
-## DONE (verified Dec 19, 2026)
+## DONE (verified Dec 19–20, 2026)
 Cloud login + cross-device sync · closed-app push notifications ·
 full mobile redesign (bottom tabs Today/Habits/Calendar/Stats,
 categories, per-habit colors, daily/weekly/monthly schedules, Stats
@@ -33,11 +33,11 @@ show inside the app's Calendar tab · **desktop context tracker
 (live-verified Dec 20, 2026: owner installed it and confirmed "it
 works")** — `desktop-tracker/`: Windows Python background script +
 Chrome/Opera extension + Obsidian-friendly private daily notes on the
-PC (`C:\Users\danie\HabitContext`) · **adaptive engine, lite (built &
-tested Dec 20, 2026; awaiting upload of `index.html` + live check)** —
-the Stats tab now shows personal "💡 Suggestions for you" cards built
-from your own habit history (habit history only; owner chose "go
-light", the desktop diary is not touched).
+PC (`C:\Users\danie\HabitContext`) · **adaptive engine, lite
+(live-verified Dec 20, 2026: owner uploaded `index.html` and the live
+Stats tab shows the new "💡 Suggestions for you" section)** — personal
+suggestion cards built from habit history only (owner chose "go
+light"; the desktop diary is not touched).
 
 ## CALENDAR SYNC, OUTBOUND — HOW IT'S BUILT (for inbound #2 and beyond)
 - `calendar-sync-setup.sql` — 3 server-only tables (`calendar_credentials`,
@@ -295,8 +295,13 @@ would need a deliberate decision).
   locally from this folder).
 
 ## ADAPTIVE ENGINE, LITE — HOW IT'S BUILT (queue #4, for later items)
-Status: code built & tested Dec 20, 2026; awaiting the owner's upload
-of `index.html` + live check. **No other file changed** — no SQL, no
+Status: **DONE & LIVE-VERIFIED Dec 20, 2026.** Built & tested Dec 20;
+the owner uploaded `index.html` and the live Stats tab shows the new
+"💡 Suggestions for you" section (the owner's account had 0 ticks at
+check time, so the live screenshot showed the friendly "Tick habits
+for a few days and personal suggestions will show up here." starter
+card; pattern cards grow automatically as tick history builds — no
+further uploads needed). **No other file changed** — no SQL, no
 Edge Function, no Settings, no new columns, no network calls. Owner
 chose "go light": habit history ONLY (the local `HabitContext` desktop
 diary is NOT read or uploaded; it stays private on the PC).
@@ -425,19 +430,20 @@ diary is NOT read or uploaded; it stays private on the PC).
       never content; owner chose Chrome + Opera and a private local file
       for Obsidian notes). Owner installed it and confirmed it works.
       See the DESKTOP CONTEXT TRACKER section above.
-- [ ] 4. ADAPTIVE ENGINE (lite first) — CODE BUILT & TESTED Dec 20, 2026
-      (owner chose "go light": habit history only, no desktop diary).
-      The Stats tab now shows "💡 Suggestions for you" cards built by a
-      pure JS engine in `index.html` (see the ADAPTIVE ENGINE, LITE
-      section above). ONLY `index.html` changed — no SQL, no Edge
-      Function, no Settings, no new setup. Waiting on the owner: upload
-      `index.html` to GitHub, wait ~1 minute, confirm the live check.
-      Do NOT rebuild — tick this box once the owner confirms, then
-      move on to #5.
+- [x] 4. ADAPTIVE ENGINE (lite first) — DONE & LIVE-VERIFIED Dec 20, 2026
+      (owner chose "go light": habit history only, no desktop diary;
+      owner uploaded `index.html` and the live Stats tab shows the
+      "💡 Suggestions for you" section with the starter card while
+      history is empty). ONLY `index.html` changed — no SQL, no Edge
+      Function, no Settings, no new setup. See the ADAPTIVE ENGINE,
+      LITE section above.
 - [ ] 5. MAESTRO ORCHESTRATION — install Node.js, set up the
       multi-agent orchestrator, run one real task, document it. NEXT UP
-      once #4 is confirmed (needs Node.js installed first — not on PATH
-      as of Dec 20, 2026).
+      — not planned with the owner yet: needs Node.js installed first
+      (not on PATH as of Dec 20, 2026) and a short chat about what one
+      real task the orchestrator should run (free Gemini = planner,
+      OpenCode = builder, per PLAN.md). Re-check Maestro's README for
+      current install steps before starting.
 - [ ] 6. The owner's DEVLOG.md wishes (create it if absent) may
       reorder this queue at any time — check it every session.
 

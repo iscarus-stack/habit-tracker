@@ -47,19 +47,22 @@
   JSONL log in `C:\Users\<you>\HabitContext`. No cloud, no app changes;
   the habit tracker app itself does not read this diary (it stays
   local-only by the owner's choice). Guide: `desktop-tracker/README.md`.
-- **Adaptive engine, lite (queue #4): CODE BUILT & TESTED (Dec 20,
-  2026), awaiting upload of `index.html` + live check.** Owner chose
-  "go light": habit history only — the desktop diary is not read or
-  uploaded. The Stats tab now has a "💡 Suggestions for you" section:
-  1–4 plain-English cards computed from your own tick history (weekday
-  power day / soft spot; one habit that keeps slipping on a weekday; a
-  daily habit that might fit better as weekly or monthly; a habit that
-  cooled off after a strong run; and, when there's room, a "Great
-  start" or "most reliable habit" note). With very little history it
-  shows a friendly "Tick habits for a few days…" line. Only
-  `index.html` changed (no cloud, SQL, Settings or Edge Function
-  changes); works in cloud and offline mode. **Next up after
-  confirmation: queue #5 — Maestro orchestration** (needs Node.js).
+- **Adaptive engine, lite (queue #4): LIVE-VERIFIED (Dec 20, 2026).**
+  Built & tested Dec 20; owner uploaded `index.html` and the live Stats
+  tab shows the new "💡 Suggestions for you" section (starter card
+  confirmed while the account had 0 ticks; real suggestion cards appear
+  as tick history builds). Owner chose "go light": habit history only —
+  the desktop diary is not read or uploaded. The Stats tab has a "💡
+  Suggestions for you" section: 1–4 plain-English cards computed from
+  your own tick history (weekday power day / soft spot; one habit that
+  keeps slipping on a weekday; a daily habit that might fit better as
+  weekly or monthly; a habit that cooled off after a strong run; and,
+  when there's room, a "Great start" or "most reliable habit" note).
+  With very little history it shows a friendly "Tick habits for a few
+  days…" line. Only `index.html` changed (no cloud, SQL, Settings or
+  Edge Function changes); works in cloud and offline mode. **Next up:
+  queue #5 — Maestro orchestration** (needs Node.js; plan with the
+  owner first).
 
 ## Architecture in one paragraph
 
@@ -159,8 +162,10 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
    local-only — the cloud app does not read it.
 6. **Adaptive engine** (original plan's Phase 4) — depends on #5's
    data, or a lighter version on top of #1's Stats tab.
-   **Lite version (queue #4): CODE BUILT & TESTED Dec 20, 2026;
-   awaiting upload of `index.html` + live check.** Owner chose "go
+   **Lite version (queue #4): LIVE-VERIFIED Dec 20, 2026** (owner
+   uploaded `index.html`; live Stats tab shows the new Suggestions
+   section — starter card confirmed with 0 ticks, pattern cards grow as
+   tick history builds). Owner chose "go
    light": habit history only (no desktop diary, no cloud/SQL/Settings
    changes, only `index.html`). Adds a "💡 Suggestions for you" section
    to the Stats tab with up to 4 plain-English cards from pure functions
