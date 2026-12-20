@@ -19,6 +19,62 @@ Every AI working on this project reads this file first.
 
 ## Log (newest first)
 
+### 2026-12-20 — 🛠️ Queue #4 built: Adaptive engine (lite) — suggestions in your Stats tab (waiting for your upload)
+- You chose **"go light"** → it uses **only your habit history** (no
+  desktop diary, no new setup, no Supabase or Google changes). Works on
+  phone and PC, cloud and offline.
+- The 📊 **Stats** tab now has a **💡 Suggestions for you** section
+  between the three number cards and your habit cards — up to 4
+  plain-English cards, for example:
+  - *"Tuesdays are your power day — you tick 81% of habits due then,
+    compared with 50% on Saturdays — your soft spot."*
+  - *'"Morning run" keeps slipping on Saturdays — you ticked 0 of 8
+    saturdays lately, but 47 of 47 on other days (100%).'*
+  - *'Maybe make "Read" weekly? — you've ticked it about once a week
+    lately (3 of 28 days).'* (a suggestion only — apply it yourself
+    with ✎ Edit; it never changes anything on its own)
+  - *'"Meditate" has cooled off — no ticks in the last 7 days after 21
+    in the three weeks before.'*
+  - *'Great start on …'* / *'"…" is your most reliable habit.'*
+  With very little history it shows a friendly "Tick habits for a few
+  days…" line instead.
+- **Tested offline:** 18 engine tests (fake calendars) + browser checks
+  in cloud and offline mode (cards render, habit names stay safe plain
+  text, ticking on Today updates the cards, empty states fine, other
+  tabs untouched).
+- **What you need to do (1 thing):** GitHub → replace **`index.html`**
+  with the updated copy on your PC → **Commit changes** → wait about a
+  minute. (Nothing to change in Supabase, Google Cloud or Settings.
+  Optional: upload the updated `PLAN.md`, `PROJECT_NOTES.md`,
+  `DEVLOG.md`.)
+- **Live check:** refresh the live app → 📊 **Stats** tab → between the
+  three number cards and your habit cards you should see **"💡
+  Suggestions for you"** with 1–4 suggestion cards (or the friendly
+  "Tick habits for a few days…" line if your account has very little
+  tick history yet). Once it works, queue #4 can be ticked — next up is
+  #5 (Maestro orchestration, needs Node.js installed).
+
+### 2026-12-20 — ✅ Queue #3 DONE & LIVE-VERIFIED: Desktop context tracker works
+- The owner installed the tracker (`Start Tracker.bat`) and the **Habit
+  Context Bridge** extension in Chrome and Opera, and confirmed it works
+  live ("it works"). Queue #3 ticked in `PROJECT_NOTES.md` — queues #1,
+  #2 and #3 are all live now.
+- Your private diary stays in `C:\Users\danie\HabitContext\` (open it as
+  an Obsidian vault; `daily\<date>.md` notes + `raw\` log). Nothing is
+  uploaded anywhere.
+- **Next up: queue #4 — Adaptive engine (lite first).** The Stats tab's
+  insights grow into personal suggestions like "you skip this habit
+  after 9pm" or "you're most consistent on Tuesdays". Needs a short
+  planning chat first: which suggestions you want, and whether it should
+  use only your habit history (works on phone + PC) or also the local
+  desktop diary from #3 (that diary lives only on the PC — using it in
+  the cloud app would need a deliberate import step, which is your call
+  because you asked for it to stay private on your PC).
+- Housekeeping: upload `PLAN.md`, `PROJECT_NOTES.md`, `DEVLOG.md`, and
+  the `desktop-tracker/` folder (`README.md`, `context_tracker.py`, the
+  `.bat` helpers, `extension\` without private/runtime files) to GitHub
+  when convenient so the repo copies match.
+
 ### 2026-12-19 — 🛠️ Queue #3 built: Desktop context tracker (waiting for your install)
 - Your answers: **Chrome + Opera**, a **private file on your PC**, and
   **Obsidian** for educational notes → all built that way. No cloud, no

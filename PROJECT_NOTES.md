@@ -29,10 +29,15 @@ history preserved · **automatic Google Calendar sync, outbound
 30-minute events in the owner's Google Calendar · **automatic Google
 Calendar sync, inbound (live-verified Dec 19, 2026: colored event bars
 on days in the live Calendar tab)** — the owner's Google Calendar events
-show inside the app's Calendar tab · **desktop context tracker — code
-built & tested Dec 19, 2026** (`desktop-tracker/`: Windows Python
-background script + Chrome/Opera extension + Obsidian-friendly private
-daily notes; awaiting the owner's one-time install + live check).
+show inside the app's Calendar tab · **desktop context tracker
+(live-verified Dec 20, 2026: owner installed it and confirmed "it
+works")** — `desktop-tracker/`: Windows Python background script +
+Chrome/Opera extension + Obsidian-friendly private daily notes on the
+PC (`C:\Users\danie\HabitContext`) · **adaptive engine, lite (built &
+tested Dec 20, 2026; awaiting upload of `index.html` + live check)** —
+the Stats tab now shows personal "💡 Suggestions for you" cards built
+from your own habit history (habit history only; owner chose "go
+light", the desktop diary is not touched).
 
 ## CALENDAR SYNC, OUTBOUND — HOW IT'S BUILT (for inbound #2 and beyond)
 - `calendar-sync-setup.sql` — 3 server-only tables (`calendar_credentials`,
@@ -156,12 +161,16 @@ Deploy updates.)
   editor for `google-calendar` → **Deploy updates**. No SQL run needed.
 
 ## DESKTOP CONTEXT TRACKER — HOW IT'S BUILT (queue #3, for later items)
-Status: code built & tested Dec 19, 2026; awaiting the owner's one-time
-install (`desktop-tracker/README.md`) + live check. Owner's choices
-(Dec 19, 2026): **Chrome and Opera** browsers; **private file on the PC**
+Status: **DONE & LIVE-VERIFIED Dec 20, 2026.** Code built & tested
+Dec 19; the owner did the one-time install (`desktop-tracker/README.md`)
+and confirmed it works live ("it works"). Owner's choices (Dec 19,
+2026): **Chrome and Opera** browsers; **private file on the PC**
 (no cloud, no app changes); may link it to **Obsidian for educational
 notes** → hence Obsidian-friendly daily Markdown notes with a free
-"Notes" area.
+"Notes" area. Note: the diary is local-only in
+`C:\Users\danie\HabitContext` — the habit tracker app itself does NOT
+read it yet (no import/upload path exists; linking it to the cloud app
+would need a deliberate decision).
 - **Location:** `desktop-tracker/` inside the habit-tracker project
   folder (upload-worthy program files only; runtime/private files are
   listed in `desktop-tracker/.gitignore`: `config.json`, `tracker.log*`,
@@ -285,6 +294,107 @@ notes** → hence Obsidian-friendly daily Markdown notes with a free
   `context_tracker.py`; nothing to re-deploy to any server (it runs
   locally from this folder).
 
+## ADAPTIVE ENGINE, LITE — HOW IT'S BUILT (queue #4, for later items)
+Status: code built & tested Dec 20, 2026; awaiting the owner's upload
+of `index.html` + live check. **No other file changed** — no SQL, no
+Edge Function, no Settings, no new columns, no network calls. Owner
+chose "go light": habit history ONLY (the local `HabitContext` desktop
+diary is NOT read or uploaded; it stays private on the PC).
+- `index.html` only:
+  - HTML: new `<div id="statsInsights"></div>` between `#statsSummary`
+    and `#statsList` inside `#statsViewTab`; JS ref `statsInsights`.
+  - CSS: `#statsInsights`, `.stats-insights-title`, `.insight-card`
+    (white card, 4px colored left border set per insight via JS),
+    `.insight-icon`, `.insight-empty`.
+  - `renderStatsTab()` clears `#statsInsights`, calls `renderInsights()`
+    where the old single 90-day weekday line used to be, then draws the
+    usual habit cards. `renderInsights()` builds every card with
+    `textContent` only (habit names never touch innerHTML — XSS-safe),
+    shows the title "💡 Suggestions for you", and a placeholder when
+    empty: "Add a habit first — personal suggestions will grow here."
+    (no habits) or "Tick habits for a few days and personal suggestions
+    will show up here." (e.g. only a single tick so far).
+  - Engine block is fenced by comment markers
+    `// ---- ADAPTIVE-ENGINE-START ----` / `// ---- ADAPTIVE-ENGINE-END ----`
+    just before `longestStreak()`. Tests copy that block verbatim and
+    prepend the app's `dayKey()`; keep the markers and keep the block
+    free of other app globals/UI code. Pure functions:
+    `isDueOn(habit, date)` (past dates honored for weekly:N/monthly:D),
+    `dateFromKey`, `atMidnight`, `shiftDays`, `daysBetweenDates`
+    (UTC-based whole-date diff, DST-safe), `firstTickDate`,
+    `ticksInRange`, `countDue(habit, from, to)` → `{due, done,
+    byWeekday[7]}`, `percentText`, `insightCard(icon, accent, lead,
+    body)`, `buildInsights(habits, today)` → up to 4 insight objects
+    `{icon, accent, lead, body}`. "Today" is excluded from pattern
+    windows (only full past days count, so an unticked today isn't a
+    miss); each habit's history starts at its first tick so new habits
+    aren't blamed for before they existed. A `Set` (`used`) enforces one
+    habit-specific suggestion per habit; input habits are never mutated.
+  - Insight types (order = priority):
+    1. `weekdayInsight` (🗓️ #4f6df5): last 8 full weeks, due-day rates.
+       Needs total due ≥ 14. Eligible weekdays have due ≥ 3. If
+       best-vs-worst gap ≥ 15 points → "X are your power day" (best rate
+       ≥ 60%) or "strongest day" + "…compared with N% on Y — your soft
+       spot. A lighter plan for ys might help." If no gap → "You're
+       steady across the week". If fewer than 2 eligible weekdays (e.g.
+       only weekly habits) → "You're ticking N% of due habits lately —
+       keep going…". Else null.
+    2. `habitWeakWeekdayInsight` (🎯 #f59e0b): habit with due ≥ 6 and
+       overall ≥ 55% where one weekday has due ≥ 2, misses ≥ 2,
+       weekday rate ≤ 40%, rest due ≥ 3 and rest-rate gap ≥ 30 points →
+       `"Name" keeps slipping on X` with done/due numbers + smaller-day
+       suggestion.
+    3. `scheduleRightSizeInsight` (📏 #14a3a3): ONLY daily habits,
+       first tick ≥ 14 days ago, last 28 full days due ≥ 14, rate ≤ 40%
+       and done ≥ 2 → 'Maybe make "Name" weekly?' (per-week ≥ 0.6) or
+       "monthly?" (< 0.6); body uses `timesPerWeekText` + "Tap ✎ on the
+       habit…". It NEVER changes schedules itself — the owner applies it
+       via ✎ Edit.
+    4. `cooledOffInsight` (🌱 #f59e0b): first tick ≥ 14 days ago; ticks
+       in days [-27..-7] ≥ 5; ticks in last 7 days == 0 (or prior ≥ 8
+       and recent ≤ 1) → `"Name" has cooled off` with "no ticks…" /
+       "only N tick(s)…" + "A tiny two-minute version today still
+       counts."
+    5. `positiveInsight` (only when fewer than 3 insights so far):
+       (a) 🚀 #2fbf71 'Great start on "Name"' — first tick ≤ 5 days ago
+       and ≥ 2 ticks; else (b) 🏆 #2fbf71 "…is your most reliable
+       habit" — first tick ≥ 6 days ago, last 30 full days, due ≥ 4
+       (weekly habits get ~4 due days a month — threshold was 5 at
+       first and weekly habits could never qualify; lowered to 4 after
+       tests), rate ≥ 50%.
+    Habit-specific candidates run weak → right-size → cooled-off and
+    only the first 2 are shown (`habitInsights.slice(0, 2)`); total
+    capped at 4 (`slice(0, 4)`). Order is deterministic.
+  - Ticking/editing/deleting a habit recomputes suggestions on the next
+    Stats render from the fresh `habits` list; no caching. Works the
+    same in cloud and offline/local mode (no `cloudOn` checks in the
+    engine).
+- Tests (Dec 20, 2026, all pass):
+  - 18 Deno tests in temp `insights-tests/insights.test.mjs` extract
+    the engine block from `index.html` and check: empty/no-tick/single-
+    tick → []; weekday pattern wording/rates/ties; steady message;
+    new-habit "Great start"; weak-weekday numbers; weekly & monthly
+    right-size; weekly-scheduled habits never right-sized; cooled-off
+    both variants; most reliable habit; weekly/monthly due-day logic
+    (`isDueOn`, `countDue`); weekly-only message (no fake weekday
+    pattern); cap of 3 cards / 2 habit insights, determinism, no input
+    mutation; odd names/schedules (no NaN/undefined);
+    `timesPerWeekText`. Test weekdays/rates use fake calendars relative
+    to Sun Dec 20, 2026.
+  - Browser (cloud mock + offline local mode, real `index.html` in the
+    in-app browser): rich scenario rendered 3 cards (🗓️/🎯/📏) with
+    colored borders; gentle scenario rendered 🗓️/🌱/🚀; HTML in a habit
+    name displayed as literal text (no `<img>` created, no script ran);
+    ticking Meditate on Today updated the cooled-off card ("no ticks…"
+    → "only 1 tick…"); empty & one-tick placeholders shown; offline/
+    local mode rendered insights too; Today/Habits/Calendar/Settings
+    all still switch with zero console errors.
+- Owner's live check (after uploading `index.html` to GitHub): open the
+  live app → 📊 Stats tab → between the three number chips and the
+  per-habit cards there should be a "💡 Suggestions for you" section
+  with 1–4 cards (or the friendly "Tick habits for a few days…" line if
+  the account has very little tick history yet).
+
 ## HOW TO WORK HERE (the rules)
 1. Read first: PLAN.md (roadmap + lessons), SETUP.md (build story),
    then index.html top-to-bottom before changing it.
@@ -308,22 +418,26 @@ notes** → hence Obsidian-friendly daily Markdown notes with a free
 - [x] 2. CALENDAR SYNC, INBOUND — DONE & LIVE-VERIFIED Dec 19, 2026
       (owner uploaded + deployed; live check confirmed: colored event
       bars on days in the Calendar tab; see section above).
-- [ ] 3. DESKTOP CONTEXT TRACKER — CODE BUILT & TESTED Dec 19, 2026
+- [x] 3. DESKTOP CONTEXT TRACKER — DONE & LIVE-VERIFIED Dec 20, 2026
       (`desktop-tracker/` folder: Windows Python background script +
-      Chrome/Opera extension + Obsidian-friendly private daily notes;
-      metadata only — app names, domains, never content; owner chose
-      Chrome + Opera and a private local file for Obsidian notes).
-      See the DESKTOP CONTEXT TRACKER section above. Waiting on the
-      owner: one-time setup in `desktop-tracker/README.md` (Start
-      Tracker.bat + load the extension unpacked in Chrome and Opera)
-      and confirm the live check. Do NOT rebuild — tick this box once
-      the owner confirms, then move on to #4. Python `py` (3.15) and
-      `pyw` are on PATH on this PC; git/deno/node are NOT on PATH
-      (deno is only in temp tools).
-- [ ] 4. ADAPTIVE ENGINE (lite first) — Stats-tab insights grow into
-      suggestions ("you skip this after 9pm").
+      Chrome/Opera extension + Obsidian-friendly private daily notes in
+      `C:\Users\danie\HabitContext`; metadata only — app names, domains,
+      never content; owner chose Chrome + Opera and a private local file
+      for Obsidian notes). Owner installed it and confirmed it works.
+      See the DESKTOP CONTEXT TRACKER section above.
+- [ ] 4. ADAPTIVE ENGINE (lite first) — CODE BUILT & TESTED Dec 20, 2026
+      (owner chose "go light": habit history only, no desktop diary).
+      The Stats tab now shows "💡 Suggestions for you" cards built by a
+      pure JS engine in `index.html` (see the ADAPTIVE ENGINE, LITE
+      section above). ONLY `index.html` changed — no SQL, no Edge
+      Function, no Settings, no new setup. Waiting on the owner: upload
+      `index.html` to GitHub, wait ~1 minute, confirm the live check.
+      Do NOT rebuild — tick this box once the owner confirms, then
+      move on to #5.
 - [ ] 5. MAESTRO ORCHESTRATION — install Node.js, set up the
-      multi-agent orchestrator, run one real task, document it.
+      multi-agent orchestrator, run one real task, document it. NEXT UP
+      once #4 is confirmed (needs Node.js installed first — not on PATH
+      as of Dec 20, 2026).
 - [ ] 6. The owner's DEVLOG.md wishes (create it if absent) may
       reorder this queue at any time — check it every session.
 

@@ -338,6 +338,40 @@
     }
     .stat-bar-inner { height: 100%; background: #4f6df5; border-radius: 4px; }
 
+    /* ---------- 💡 Suggestions for you (the lite adaptive engine) ---------- */
+    #statsInsights { margin-bottom: 14px; }
+    .stats-insights-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #808aa3;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 18px 0 8px 4px;
+    }
+    .insight-card {
+      background: white;
+      border-radius: 12px;
+      border-left: 4px solid #4f6df5;      /* JS picks the color per insight */
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+      font-size: 13px;
+      line-height: 1.5;
+      color: #5b6377;
+    }
+    .insight-card strong { color: #1c2333; }
+    .insight-icon { margin-right: 2px; }
+    .insight-empty {
+      background: white;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(28, 35, 51, 0.06);
+      font-size: 13px;
+      color: #808aa3;
+      text-align: center;
+    }
+
     /* Text inputs inside the card (new-habit form fields) */
     .settings-card input {
       width: 100%;
@@ -729,10 +763,12 @@
       <div id="calDetail" class="cal-detail"></div>
     </div>
 
-    <!-- VIEW: Stats — the numbers behind the effort -->
+    <!-- VIEW: Stats — the numbers behind the effort, plus a few
+         personal suggestions from the lite adaptive engine -->
     <div id="statsViewTab" class="hidden">
       <p class="view-head">Your numbers</p>
       <div id="statsSummary" class="statsbar"></div>
+      <div id="statsInsights"></div>
       <div id="statsList"></div>
     </div>
 
@@ -887,6 +923,7 @@
     const calendarView  = document.getElementById("calendarView");
     const statsTabView  = document.getElementById("statsViewTab");
     const statsSummary  = document.getElementById("statsSummary");
+    const statsInsights = document.getElementById("statsInsights");
     const statsList     = document.getElementById("statsList");
     const todayTab      = document.getElementById("todayTab");
     const habitsTab     = document.getElementById("habitsTab");
@@ -1906,6 +1943,7 @@
     // The Stats tab: the numbers behind the effort.
     function renderStatsTab() {
       statsSummary.innerHTML = "";
+      statsInsights.innerHTML = "";
       statsList.innerHTML = "";
 
       let totalTicks = 0;
@@ -1934,37 +1972,9 @@
         statsSummary.append(chip);
       }
 
-      // A first sprout of the adaptive dream: which weekday
-      // carries you? Counted over the last 90 days of ticks.
-      const weekdayCount = [0, 0, 0, 0, 0, 0, 0];
-      const nowZeroed = new Date();
-      nowZeroed.setHours(0, 0, 0, 0);
-      for (const habit of habits) {
-        for (const k of Object.keys(habit.days)) {
-          if (habit.days[k] !== true) continue;
-          const d = new Date(k + "T00:00:00");
-          const back = Math.round((nowZeroed - d) / 86400000);
-          if (back >= 0 && back < 90) weekdayCount[d.getDay()]++;
-        }
-      }
-      const dayNames = ["Sundays", "Mondays", "Tuesdays", "Wednesdays",
-                        "Thursdays", "Fridays", "Saturdays"];
-      let bestDay = -1;
-      let bestCount = 0;
-      let counted = 0;
-      for (let i = 0; i < 7; i++) {
-        counted = counted + weekdayCount[i];
-        if (weekdayCount[i] > bestCount) {
-          bestCount = weekdayCount[i];
-          bestDay = i;
-        }
-      }
-      const insight = document.createElement("p");
-      insight.className = "cal-hint";
-      insight.textContent = counted === 0
-        ? "Tick a few habits and insights will grow here."
-        : "Over the last 90 days you've been most consistent on " + dayNames[bestDay] + ".";
-      statsList.append(insight);
+      // 💡 A few personal suggestions from your own tick history
+      // (the lite adaptive engine — see its section just below).
+      renderInsights();
 
       for (const habit of habits) {
         const card = document.createElement("div");
@@ -2004,6 +2014,375 @@
         statsList.append(card);
       }
     }
+
+    // Draw the "💡 Suggestions for you" cards in the Stats tab. Each
+    // card is built with textContent (never innerHTML), so a habit name
+    // with odd characters in it is always shown as plain text.
+    function renderInsights() {
+      statsInsights.innerHTML = "";
+      const title = document.createElement("p");
+      title.className = "stats-insights-title";
+      title.textContent = "💡 Suggestions for you";
+      statsInsights.append(title);
+
+      const insights = buildInsights(habits, new Date());
+      if (insights.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "insight-empty";
+        empty.textContent = habits.length === 0
+          ? "Add a habit first — personal suggestions will grow here."
+          : "Tick habits for a few days and personal suggestions will show up here.";
+        statsInsights.append(empty);
+        return;
+      }
+      for (const item of insights) {
+        const card = document.createElement("div");
+        card.className = "insight-card";
+        if (item.accent) card.style.borderLeftColor = item.accent;
+        const icon = document.createElement("span");
+        icon.className = "insight-icon";
+        icon.textContent = item.icon;
+        const lead = document.createElement("strong");
+        lead.textContent = item.lead;
+        card.append(icon, document.createTextNode(" "), lead, document.createTextNode(" — " + item.body));
+        statsInsights.append(card);
+      }
+    }
+
+    // ---- ADAPTIVE-ENGINE-START ----
+    // (Tests outside the app copy everything between these two marker
+    //  comments verbatim, so keep the markers in place.)
+    //
+    // THE LITE ADAPTIVE ENGINE — turns your own tick history into a few
+    // plain-English suggestions for the Stats tab.
+    //
+    // "Lite" means it ONLY looks at what the app already knows: which
+    // habits exist, their schedules (daily / weekly / monthly), and the
+    // days you ticked them. No network, no new storage, no setup, and
+    // nothing from the desktop diary. Everything here is a pure
+    // function: (habits + today's date) in -> insight objects out.
+    //
+    // An insight object looks like:
+    //   { icon: "🗓️", accent: "#4f6df5", lead: "Tuesdays are your power day",
+    //     body: "you tick 85% ..." }
+    // and the Stats tab draws it as one card: icon + **lead** — body.
+
+    const INSIGHT_WEEKDAY_PLURALS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays",
+                                     "Thursdays", "Fridays", "Saturdays"];
+
+    // Is this habit due on a given date? (Same rules as isDueToday, but
+    // for any past date, so we can count "due days" fairly.)
+    function isDueOn(habit, date) {
+      const s = habit.schedule || "daily";
+      if (s === "daily") return true;
+      if (s.indexOf("weekly:") === 0) return date.getDay() === Number(s.slice(7));
+      if (s.indexOf("monthly:") === 0) return date.getDate() === Number(s.slice(8));
+      return true;
+    }
+
+    function dateFromKey(key) {
+      const parts = String(key).split("-").map(Number);
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function atMidnight(date) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    }
+
+    function shiftDays(date, amount) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate() + amount);
+    }
+
+    // Whole calendar days from one local date to another (counts dates,
+    // not hours, so daylight-saving changes can't make it off by one).
+    function daysBetweenDates(earlier, later) {
+      const a = Date.UTC(earlier.getFullYear(), earlier.getMonth(), earlier.getDate());
+      const b = Date.UTC(later.getFullYear(), later.getMonth(), later.getDate());
+      return Math.round((b - a) / 86400000);
+    }
+
+    // The day of the first tick, or null if this habit was never ticked.
+    // (Used as "when this habit started" — new habits aren't blamed for
+    // days before their first tick.)
+    function firstTickDate(habit) {
+      const keys = Object.keys(habit.days || {}).filter((k) => habit.days[k] === true).sort();
+      return keys.length ? dateFromKey(keys[0]) : null;
+    }
+
+    function ticksInRange(habit, fromDate, toDate) {
+      let count = 0;
+      for (let d = atMidnight(fromDate); d <= toDate; d = shiftDays(d, 1)) {
+        if ((habit.days || {})[dayKey(d)] === true) count++;
+      }
+      return count;
+    }
+
+    // How often was this habit done when it was due? Counts due days
+    // from fromDate to toDate (inclusive), overall and per weekday.
+    function countDue(habit, fromDate, toDate) {
+      const byWeekday = Array.from({ length: 7 }, () => ({ due: 0, done: 0 }));
+      let due = 0;
+      let done = 0;
+      for (let d = atMidnight(fromDate); d <= toDate; d = shiftDays(d, 1)) {
+        if (!isDueOn(habit, d)) continue;
+        const ticked = (habit.days || {})[dayKey(d)] === true;
+        due++;
+        if (ticked) done++;
+        byWeekday[d.getDay()].due++;
+        if (ticked) byWeekday[d.getDay()].done++;
+      }
+      return { due, done, byWeekday };
+    }
+
+    function percentText(rate) {
+      return Math.round(rate * 100) + "%";
+    }
+
+    function insightCard(icon, accent, lead, body) {
+      return { icon: icon, accent: accent, lead: lead, body: body };
+    }
+
+    // ---- 1. Your week: which weekday carries you, which one trips you up? ----
+    // Looks at the last 8 full weeks (today isn't over yet), counting
+    // only days since each habit's first tick and only days it was due.
+    function weekdayInsight(list, today) {
+      const end = shiftDays(today, -1);
+      const start = shiftDays(end, -55);
+      const total = { due: 0, done: 0, byWeekday: Array.from({ length: 7 }, () => ({ due: 0, done: 0 })) };
+      for (const habit of list) {
+        const first = firstTickDate(habit);
+        if (!first || first > end) continue;
+        const from = first > start ? first : start;
+        const stats = countDue(habit, from, end);
+        total.due += stats.due;
+        total.done += stats.done;
+        for (let i = 0; i < 7; i++) {
+          total.byWeekday[i].due += stats.byWeekday[i].due;
+          total.byWeekday[i].done += stats.byWeekday[i].done;
+        }
+      }
+      if (total.due < 14) return null;          // need about two weeks of evidence
+      const overallRate = total.done / total.due;
+      const eligible = [];
+      for (let i = 0; i < 7; i++) {
+        if (total.byWeekday[i].due >= 3) {
+          eligible.push({
+            day: i,
+            due: total.byWeekday[i].due,
+            rate: total.byWeekday[i].done / total.byWeekday[i].due,
+          });
+        }
+      }
+      if (eligible.length < 2) {
+        return insightCard("🗓️", "#4f6df5",
+          "You're ticking " + percentText(overallRate) + " of due habits lately",
+          "keep going — day-by-day patterns show up once you have a few weeks of ticks.");
+      }
+      const best = eligible.slice().sort((a, b) =>
+        (b.rate - a.rate) || (b.due - a.due) || (a.day - b.day))[0];
+      const worst = eligible.slice().sort((a, b) =>
+        (a.rate - b.rate) || (b.due - a.due) || (a.day - b.day))[0];
+      if (best.day !== worst.day && best.rate - worst.rate >= 0.15) {
+        const strongWord = best.rate >= 0.6 ? "power day" : "strongest day";
+        return insightCard("🗓️", "#4f6df5",
+          INSIGHT_WEEKDAY_PLURALS[best.day] + " are your " + strongWord,
+          "you tick " + percentText(best.rate) + " of habits due then, compared with " +
+          percentText(worst.rate) + " on " + INSIGHT_WEEKDAY_PLURALS[worst.day] +
+          " — your soft spot. A lighter plan for " +
+          INSIGHT_WEEKDAY_PLURALS[worst.day].toLowerCase() + " might help.");
+      }
+      return insightCard("🗓️", "#4f6df5",
+        "You're steady across the week",
+        "about " + percentText(overallRate) + " of due habits ticked lately — no day stands out as a weak spot.");
+    }
+
+    // ---- 2. One habit that keeps slipping on one weekday ----
+    // Only for habits you usually keep up with (55%+ of due days),
+    // where one weekday has 2+ misses and is clearly worse than the rest.
+    function habitWeakWeekdayInsight(list, today, used) {
+      const end = shiftDays(today, -1);
+      const start = shiftDays(end, -55);
+      let best = null;
+      for (const habit of list) {
+        if (used.has(habit)) continue;
+        const first = firstTickDate(habit);
+        if (!first || first > end) continue;
+        const from = first > start ? first : start;
+        const stats = countDue(habit, from, end);
+        if (stats.due < 6) continue;
+        const overallRate = stats.done / stats.due;
+        if (overallRate < 0.55) continue;
+        for (let day = 0; day < 7; day++) {
+          const cell = stats.byWeekday[day];
+          if (cell.due < 2) continue;
+          const misses = cell.due - cell.done;
+          const rate = cell.done / cell.due;
+          if (misses < 2 || rate > 0.4) continue;
+          const restDue = stats.due - cell.due;
+          const restDone = stats.done - cell.done;
+          if (restDue < 3) continue;
+          const restRate = restDone / restDue;
+          if (restRate - rate < 0.3) continue;
+          const score = (restRate - rate) * cell.due;
+          if (!best || score > best.score) {
+            best = { habit: habit, day: day, cell: cell, score: score, restDue: restDue, restDone: restDone, restRate: restRate };
+          }
+        }
+      }
+      if (!best) return null;
+      used.add(best.habit);
+      const plural = INSIGHT_WEEKDAY_PLURALS[best.day];
+      return insightCard("🎯", "#f59e0b",
+        "\"" + best.habit.name + "\" keeps slipping on " + plural,
+        "you ticked " + best.cell.done + " of " + best.cell.due + " " + plural.toLowerCase() +
+        " lately, but " + best.restDone + " of " + best.restDue + " on other days (" +
+        percentText(best.restRate) + "). A smaller " + plural + " version might help.");
+    }
+
+    function timesPerWeekText(perWeek) {
+      if (perWeek < 0.75) return "less than once a week";
+      if (perWeek < 1.5) return "about once a week";
+      if (perWeek < 2.5) return "about twice a week";
+      return "about " + Math.round(perWeek) + " times a week";
+    }
+
+    // ---- 3. A daily habit that might fit better with a lighter schedule ----
+    // If a daily habit has been around for 2+ weeks but is only ticked
+    // on 40% or fewer of its days lately, suggest Weekly (or Monthly
+    // when it's less than about once a week). The owner changes it in
+    // the habit's ✎ edit form — we never change schedules ourselves.
+    function scheduleRightSizeInsight(list, today, used) {
+      let best = null;
+      for (const habit of list) {
+        if (used.has(habit)) continue;
+        if ((habit.schedule || "daily") !== "daily") continue;
+        const first = firstTickDate(habit);
+        if (!first) continue;
+        if (daysBetweenDates(first, today) < 14) continue;
+        const start = shiftDays(today, -28);
+        const from = first > start ? first : start;
+        const end = shiftDays(today, -1);
+        const stats = countDue(habit, from, end);
+        if (stats.due < 14) continue;
+        const rate = stats.done / stats.due;
+        if (rate > 0.4 || stats.done < 2) continue;
+        const perWeek = stats.done / (stats.due / 7);
+        const score = (0.4 - rate) * 100 + Math.min(perWeek, 3);
+        if (!best || score > best.score) {
+          best = { habit: habit, rate: rate, done: stats.done, due: stats.due, perWeek: perWeek, score: score };
+        }
+      }
+      if (!best) return null;
+      used.add(best.habit);
+      const kind = best.perWeek < 0.6 ? "monthly" : "weekly";
+      return insightCard("📏", "#14a3a3",
+        "Maybe make \"" + best.habit.name + "\" " + kind + "?",
+        "you've ticked it " + timesPerWeekText(best.perWeek) + " lately (" +
+        best.done + " of " + best.due + " days). Tap ✎ on the habit to change how often it's due — " +
+        "a plan you can keep beats one you can't.");
+    }
+
+    // ---- 4. A habit that used to be strong but has cooled off ----
+    // Tick-tick-tick for weeks, then nothing for the last 7 days.
+    function cooledOffInsight(list, today, used) {
+      let best = null;
+      for (const habit of list) {
+        if (used.has(habit)) continue;
+        const first = firstTickDate(habit);
+        if (!first) continue;
+        if (daysBetweenDates(first, today) < 14) continue;
+        const prior = ticksInRange(habit, shiftDays(today, -27), shiftDays(today, -7));
+        const recent = ticksInRange(habit, shiftDays(today, -6), today);
+        if (prior < 5) continue;
+        if (!(recent === 0 || (prior >= 8 && recent <= 1))) continue;
+        const score = prior - recent * 3;
+        if (!best || score > best.score) best = { habit: habit, prior: prior, recent: recent, score: score };
+      }
+      if (!best) return null;
+      used.add(best.habit);
+      const recentText = best.recent === 0
+        ? "no ticks in the last 7 days"
+        : "only " + best.recent + " tick" + (best.recent === 1 ? "" : "s") + " in the last 7 days";
+      return insightCard("🌱", "#f59e0b",
+        "\"" + best.habit.name + "\" has cooled off",
+        recentText + " after " + best.prior + " in the three weeks before. " +
+        "A tiny two-minute version today still counts.");
+    }
+
+    // ---- 5. Something encouraging when there's room for one more card ----
+    function positiveInsight(list, today, used) {
+      // (a) A brand-new habit that's off to a good start.
+      let bestNew = null;
+      for (const habit of list) {
+        if (used.has(habit)) continue;
+        const first = firstTickDate(habit);
+        if (!first) continue;
+        const age = daysBetweenDates(first, today);
+        if (age < 0 || age > 5) continue;
+        const ticks = ticksInRange(habit, first, today);
+        if (ticks >= 2 && (!bestNew || ticks > bestNew.ticks)) {
+          bestNew = { habit: habit, ticks: ticks, age: age };
+        }
+      }
+      if (bestNew) {
+        used.add(bestNew.habit);
+        return insightCard("🚀", "#2fbf71",
+          "Great start on \"" + bestNew.habit.name + "\"",
+          "ticked " + bestNew.ticks + " times in its first " + (bestNew.age + 1) +
+          (bestNew.age === 0 ? " day" : " days") + ". Keep that momentum going!");
+      }
+      // (b) Your most reliable habit over the last 30 full days.
+      const end = shiftDays(today, -1);
+      const start = shiftDays(end, -29);
+      let best = null;
+      for (const habit of list) {
+        if (used.has(habit)) continue;
+        const first = firstTickDate(habit);
+        if (!first || first > end) continue;
+        if (daysBetweenDates(first, today) < 6) continue;
+        const from = first > start ? first : start;
+        const stats = countDue(habit, from, end);
+        if (stats.due < 4) continue;      // weekly habits get ~4 due days a month
+        const rate = stats.done / stats.due;
+        if (rate < 0.5) continue;
+        if (!best || rate > best.rate || (rate === best.rate && stats.done > best.done)) {
+          best = { habit: habit, rate: rate, done: stats.done, due: stats.due };
+        }
+      }
+      if (!best) return null;
+      used.add(best.habit);
+      return insightCard("🏆", "#2fbf71",
+        "\"" + best.habit.name + "\" is your most reliable habit",
+        "you've ticked it " + best.done + " of " + best.due + " due days lately (" +
+        percentText(best.rate) + "). That's the one to lean on.");
+    }
+
+    // habits + today's date -> up to 4 insight objects for the Stats tab.
+    function buildInsights(habits, today) {
+      const list = Array.isArray(habits) ? habits : [];
+      const day = atMidnight(today || new Date());
+      const insights = [];
+      const used = new Set();          // one habit-specific suggestion per habit
+
+      const weekday = weekdayInsight(list, day);
+      if (weekday) insights.push(weekday);
+
+      const habitInsights = [];
+      const weak = habitWeakWeekdayInsight(list, day, used);
+      if (weak) habitInsights.push(weak);
+      const resized = scheduleRightSizeInsight(list, day, used);
+      if (resized) habitInsights.push(resized);
+      const cooled = cooledOffInsight(list, day, used);
+      if (cooled) habitInsights.push(cooled);
+      for (const item of habitInsights.slice(0, 2)) insights.push(item);
+
+      if (insights.length < 3) {
+        const positive = positiveInsight(list, day, used);
+        if (positive) insights.push(positive);
+      }
+      return insights.slice(0, 4);
+    }
+    // ---- ADAPTIVE-ENGINE-END ----
 
     // Walk a habit's whole history and find its longest run of
     // consecutive days ever.

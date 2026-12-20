@@ -35,21 +35,31 @@
   Google Cloud, SQL or secret changes: the Edge Function gained a
   read-only `events` action and `index.html` gained the Calendar-tab
   view.
-- **Desktop context tracker (queue #3): CODE BUILT & TESTED (Dec 19,
-  2026), awaiting the owner's one-time install + live check.** A hidden
-  Python background script (`desktop-tracker/context_tracker.py`) notes
-  the program in front of you and — via a small extension for Chrome
-  and Opera — the website's domain (metadata only: app names + domains;
-  never window titles, paths, content, keys or screenshots). It pauses
-  when you're idle and writes a private diary on the PC: Obsidian-friendly
-  daily notes (`daily\YYYY-MM-DD.md`; only the marked auto block is
-  rewritten, your own notes are never touched) plus a raw JSONL log in
-  `C:\Users\<you>\HabitContext`. No cloud, no app changes. Owner's
-  choices: Chrome + Opera, private local file, Obsidian for educational
-  notes. To go live: follow `desktop-tracker/README.md` — Start
-  Tracker.bat, load the extension unpacked in both browsers, popup shows
-  "Connected", browse a minute and open today's note. **Next up: queue
-  #4 — adaptive engine (lite)** once the owner confirms.
+- **Desktop context tracker (queue #3): LIVE-VERIFIED (Dec 20, 2026).**
+  Built & tested Dec 19; the owner installed it and confirmed it works.
+  A hidden Python background script (`desktop-tracker/context_tracker.py`)
+  notes the program in front of you and — via a small extension for
+  Chrome and Opera — the website's domain (metadata only: app names +
+  domains; never window titles, paths, content, keys or screenshots).
+  It pauses when you're idle and writes a private diary on the PC:
+  Obsidian-friendly daily notes (`daily\YYYY-MM-DD.md`; only the marked
+  auto block is rewritten, your own notes are never touched) plus a raw
+  JSONL log in `C:\Users\<you>\HabitContext`. No cloud, no app changes;
+  the habit tracker app itself does not read this diary (it stays
+  local-only by the owner's choice). Guide: `desktop-tracker/README.md`.
+- **Adaptive engine, lite (queue #4): CODE BUILT & TESTED (Dec 20,
+  2026), awaiting upload of `index.html` + live check.** Owner chose
+  "go light": habit history only — the desktop diary is not read or
+  uploaded. The Stats tab now has a "💡 Suggestions for you" section:
+  1–4 plain-English cards computed from your own tick history (weekday
+  power day / soft spot; one habit that keeps slipping on a weekday; a
+  daily habit that might fit better as weekly or monthly; a habit that
+  cooled off after a strong run; and, when there's room, a "Great
+  start" or "most reliable habit" note). With very little history it
+  shows a friendly "Tick habits for a few days…" line. Only
+  `index.html` changed (no cloud, SQL, Settings or Edge Function
+  changes); works in cloud and offline mode. **Next up after
+  confirmation: queue #5 — Maestro orchestration** (needs Node.js).
 
 ## Architecture in one paragraph
 
@@ -126,8 +136,9 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
 5. **Desktop context tracker** (original plan's Phase 2) — Python
    background script + Chromium extension. The biggest item; needs
    the PC and installs. Log metadata only, never content.
-   **Built & tested Dec 19, 2026; awaiting the owner's install + live
-   check.** Lives in `desktop-tracker/` (guide: `desktop-tracker/README.md`):
+   **Built & tested Dec 19, 2026; LIVE-VERIFIED Dec 20, 2026** (owner
+   installed it and confirmed it works). Lives in `desktop-tracker/`
+   (guide: `desktop-tracker/README.md`):
    `context_tracker.py` (standard-library Python, runs hidden via
    `Start Tracker.bat`; `Autostart ON.bat` starts it at sign-in) samples
    the foreground program every second and receives ONLY website domains
@@ -144,10 +155,24 @@ auto-deploys on every commit). The Supabase library loads from a CDN.
    Tested: 32 Python unit tests + 14 real-Windows integration checks
    (live foreground sampling, domain attribution through the HTTP door,
    Start/Stop/Autostart bats, single-instance guard) + 13 extension tests
-   in Deno. Not yet confirmed in the owner's real browsers — that's the
-   live check.
+   in Deno; live-confirmed by the owner Dec 20, 2026. The diary is
+   local-only — the cloud app does not read it.
 6. **Adaptive engine** (original plan's Phase 4) — depends on #5's
    data, or a lighter version on top of #1's Stats tab.
+   **Lite version (queue #4): CODE BUILT & TESTED Dec 20, 2026;
+   awaiting upload of `index.html` + live check.** Owner chose "go
+   light": habit history only (no desktop diary, no cloud/SQL/Settings
+   changes, only `index.html`). Adds a "💡 Suggestions for you" section
+   to the Stats tab with up to 4 plain-English cards from pure functions
+   (`buildInsights(habits, today)`; engine block fenced by
+   `ADAPTIVE-ENGINE-START/END` markers): weekday power day / soft spot,
+   a habit that slips on one weekday, a daily habit that might fit
+   better as weekly/monthly, a habit that cooled off after a strong run,
+   and (when there's room) "Great start" / "most reliable habit". Tested
+   with 18 Deno engine tests + browser checks in cloud & offline mode.
+   The fuller version with the local desktop diary (e.g. "you plan to
+   study at 6pm, but that's when YouTube wins") remains a future option
+   and would need a deliberate, owner-approved import of the PC diary.
 7. **Someday:** rebuild in React/Next.js; an AI coach via a Supabase
    Edge Function holding a *secret* key (mirror-image of the
    publishable-key lesson).
